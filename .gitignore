@@ -61,3 +61,6 @@ node_modules/
 
 # Flutter reference copy (local only, contains hardcoded keys; source of truth is FlutterFlow)
 apps/mobile/
+
+# Symlink de las skills (creado por `npx skills add`); las fuentes van en .agents/
+.claude/skills

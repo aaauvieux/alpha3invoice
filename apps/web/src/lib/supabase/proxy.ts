@@ -1,29 +1,34 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import type { Database } from './database.types'
 import { getSupabaseEnv } from './env'
 
-// Refresca la sesión de Supabase en cada petición. No aplica ninguna protección de rutas.
 export async function updateSession(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request })
+  let response = NextResponse.next({ request })
   const { url, key } = getSupabaseEnv()
 
-  const supabase = createServerClient(url, key, {
+  const supabase = createServerClient<Database, 'app'>(url, key, {
+    db: { schema: 'app' },
     cookies: {
       getAll() {
         return request.cookies.getAll()
       },
       setAll(cookiesToSet) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-        supabaseResponse = NextResponse.next({ request })
+        response = NextResponse.next({ request })
         cookiesToSet.forEach(({ name, value, options }) =>
-          supabaseResponse.cookies.set(name, value, options)
+          response.cookies.set(name, value, options)
         )
       },
     },
   })
 
   // getClaims valida el JWT y refresca la sesión si hace falta.
-  await supabase.auth.getClaims()
+  const { data } = await supabase.auth.getClaims()
 
-  return supabaseResponse
+  return {
+    response,
+    isAuthenticated: Boolean(data?.claims),
+    supabase,
+  }
 }
