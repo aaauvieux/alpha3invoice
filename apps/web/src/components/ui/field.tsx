@@ -8,27 +8,26 @@ type FieldProps = {
   label: string
   errors?: string[]
   hint?: ReactNode
-  children?: ReactNode
+  /** Clases del contenedor (p. ej. para ocupar dos columnas). */
+  className?: string
 } & InputHTMLAttributes<HTMLInputElement>
 
-export function Field({ id, label, errors, hint, children, ...inputProps }: FieldProps) {
+export function Field({ id, label, errors, hint, className = '', ...inputProps }: FieldProps) {
   const error = errors?.[0]
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined
   return (
-    <div className="space-y-1.5">
+    <div className={`space-y-1.5 ${className}`}>
       <label htmlFor={id} className="block text-sm font-medium text-zinc-800">
         {label}
       </label>
-      {children ?? (
-        <input
-          id={id}
-          name={id}
-          aria-invalid={Boolean(error)}
-          aria-describedby={describedBy}
-          className={inputClass}
-          {...inputProps}
-        />
-      )}
+      <input
+        id={id}
+        name={id}
+        aria-invalid={Boolean(error)}
+        aria-describedby={describedBy}
+        className={inputClass}
+        {...inputProps}
+      />
       {error ? (
         <p id={`${id}-error`} className="text-sm text-red-700">
           {error}
