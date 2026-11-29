@@ -6,14 +6,22 @@ import { Search } from 'lucide-react'
 
 const DEBOUNCE_MS = 300
 
-export function CustomerSearch({ initialQuery }: { initialQuery: string }) {
+// Buscador que escribe `?q=` en la URL tras una pausa. Siempre vuelve a la página 1.
+export function SearchInput({
+  initialQuery,
+  placeholder,
+  label,
+}: {
+  initialQuery: string
+  placeholder: string
+  label: string
+}) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const [value, setValue] = useState(initialQuery)
   const lastApplied = useRef(initialQuery)
 
-  // Actualiza la URL tras una pausa de escritura. Siempre vuelve a la página 1.
   useEffect(() => {
     if (value.trim() === lastApplied.current.trim()) return
     const timer = setTimeout(() => {
@@ -36,8 +44,8 @@ export function CustomerSearch({ initialQuery }: { initialQuery: string }) {
         name="q"
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        placeholder="Buscar por nombre, NIF, email o ciudad"
-        aria-label="Buscar clientes"
+        placeholder={placeholder}
+        aria-label={label}
         className="block w-full rounded-lg border border-zinc-300 bg-white py-2 pl-9 pr-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10"
         autoComplete="off"
       />

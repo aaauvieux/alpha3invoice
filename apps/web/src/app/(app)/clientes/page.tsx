@@ -4,7 +4,9 @@ import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { Plus, Users } from 'lucide-react'
 import { Card } from '@/components/ui/card'
-import { CustomerSearch } from '@/features/customers/components/customer-search'
+import { SearchInput } from '@/components/search-input'
+import { Pagination } from '@/components/pagination'
+import { EmptyState } from '@/components/empty-state'
 import {
   ESTADOS,
   PAGE_SIZE,
@@ -67,8 +69,6 @@ async function ClientesList({ searchParams }: { searchParams: SearchParams }) {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   if (filters.page > totalPages) redirect(listHref(filters, { page: totalPages }))
 
-  const from = total === 0 ? 0 : (filters.page - 1) * PAGE_SIZE + 1
-  const to = Math.min(filters.page * PAGE_SIZE, total)
   const hasFilters = filters.q !== '' || filters.estado !== 'activos'
 
   return (
@@ -90,7 +90,11 @@ async function ClientesList({ searchParams }: { searchParams: SearchParams }) {
       </header>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <CustomerSearch initialQuery={filters.q} />
+        <SearchInput
+          initialQuery={filters.q}
+          placeholder="Buscar por nombre, NIF, email o ciudad"
+          label="Buscar clientes"
+        />
         <nav aria-label="Filtrar por estado" className="flex gap-1 rounded-lg border border-zinc-200 bg-white p-1 text-sm">
           {ESTADOS.map((estado) => {
             const selected = estado === filters.estado
@@ -113,11 +117,13 @@ async function ClientesList({ searchParams }: { searchParams: SearchParams }) {
       {items.length === 0 ? (
         allCount === 0 ? (
           <EmptyState
+            icon={Users}
             title="Todavía no tienes clientes"
             description="Crea el primero para poder emitir facturas y presupuestos."
           />
         ) : (
           <EmptyState
+            icon={Users}
             title="Sin resultados"
             description={hasFilters ? 'Prueba con otra búsqueda o cambia el filtro de estado.' : 'No hay clientes que mostrar.'}
           />
@@ -161,55 +167,15 @@ async function ClientesList({ searchParams }: { searchParams: SearchParams }) {
             </table>
           </div>
 
-          <div className="flex flex-col gap-3 border-t border-zinc-200 px-4 py-3 text-sm text-zinc-600 sm:flex-row sm:items-center sm:justify-between">
-            <p>
-              Mostrando {from}–{to} de {total}
-            </p>
-            <div className="flex items-center gap-2">
-              <PageLink
-                disabled={filters.page <= 1}
-                href={listHref(filters, { page: filters.page - 1 })}
-                label="Anterior"
-              />
-              <span className="px-2 text-zinc-500">
-                Página {filters.page} de {totalPages}
-              </span>
-              <PageLink
-                disabled={filters.page >= totalPages}
-                href={listHref(filters, { page: filters.page + 1 })}
-                label="Siguiente"
-              />
-            </div>
-          </div>
+          <Pagination
+            page={filters.page}
+            pageSize={PAGE_SIZE}
+            total={total}
+            hrefFor={(page) => listHref(filters, { page })}
+          />
         </Card>
       )}
     </div>
   )
 }
 
-function PageLink({ disabled, href, label }: { disabled: boolean; href: string; label: string }) {
-  if (disabled) {
-    return (
-      <span aria-disabled="true" className="rounded-lg px-3 py-1.5 text-zinc-300">
-        {label}
-      </span>
-    )
-  }
-  return (
-    <Link href={href} className="rounded-lg px-3 py-1.5 text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900">
-      {label}
-    </Link>
-  )
-}
-
-function EmptyState({ title, description }: { title: string; description: string }) {
-  return (
-    <Card className="flex flex-col items-center gap-3 px-6 py-16 text-center">
-      <span className="inline-flex size-11 items-center justify-center rounded-full bg-zinc-100 text-zinc-600">
-        <Users className="size-5" aria-hidden />
-      </span>
-      <p className="text-base font-medium text-zinc-900">{title}</p>
-      <p className="max-w-sm text-sm text-zinc-500">{description}</p>
-    </Card>
-  )
-}
