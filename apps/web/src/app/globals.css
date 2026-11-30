@@ -1,7 +1,144 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-body {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color: #18181b;
-  background: #fafafa;
+/* Modo oscuro por clase (<html class="dark">). Ver docs/DESIGN.md. */
+@custom-variant dark (&:is(.dark *));
+
+/* Paleta de marca Prosoft Spain: valores fijos en ambos temas. */
+@theme {
+  --color-brand: #0061ee;
+  --color-brand-hover: #0053d1;
+  --color-brand-cyan: #3cc7e9;
+  --color-brand-sky: #34bae9;
+  --color-brand-mid: #2199eb;
+  --color-navy: #010733;
+  --color-navy-2: #0b1442;
+  --color-navy-3: #16205a;
+  --color-amber: #ffb020;
+  --background-image-brand: linear-gradient(90deg, #3cc7e9 0%, #34bae9 20%, #2199eb 50%, #0061ee 100%);
+  --background-image-brand-glow: radial-gradient(60% 80% at 20% 0%, rgb(60 199 233 / 0.35), transparent 70%),
+    radial-gradient(50% 70% at 100% 100%, rgb(0 97 238 / 0.45), transparent 70%);
+}
+
+/* Tokens semánticos (shadcn) mapeados a Tailwind. */
+@theme inline {
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-heading: var(--font-sans);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+}
+
+/* Claro: fondo zinc muy claro, tarjetas blancas, azul de marca como primario. */
+:root {
+  --background: #fafafa;
+  --foreground: #18181b;
+  --card: #ffffff;
+  --card-foreground: #18181b;
+  --popover: #ffffff;
+  --popover-foreground: #18181b;
+  --primary: #0061ee;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #52525b;
+  --accent: #e8f0ff;
+  --accent-foreground: #003fa3;
+  --destructive: #c81e1e;
+  --border: #e4e4e7;
+  --input: #8a8a94;
+  --ring: #0061ee;
+  --chart-1: #0061ee;
+  --chart-2: #3cc7e9;
+  --chart-3: #b45309;
+  --chart-4: #34bae9;
+  --chart-5: #2199eb;
+  --radius: 0.75rem;
+  /* El sidebar es navy en ambos temas. */
+  --sidebar: #010733;
+  --sidebar-foreground: #e2e8f0;
+  --sidebar-primary: #0061ee;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #0b1442;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / 0.1);
+  --sidebar-ring: #3cc7e9;
+}
+
+/* Oscuro: navy #010733 como base, tarjetas navy-2 y navy-3 para las capas superiores. */
+.dark {
+  --background: #010733;
+  --foreground: #f1f5f9;
+  --card: #0b1442;
+  --card-foreground: #f1f5f9;
+  --popover: #0b1442;
+  --popover-foreground: #f1f5f9;
+  --primary: #0061ee;
+  --primary-foreground: #ffffff;
+  --secondary: #16205a;
+  --secondary-foreground: #f1f5f9;
+  --muted: #16205a;
+  --muted-foreground: #a7b4d6;
+  --accent: #16205a;
+  --accent-foreground: #f1f5f9;
+  --destructive: #f87171;
+  --border: rgb(255 255 255 / 0.1);
+  --input: #5a6696;
+  --ring: #3cc7e9;
+  --chart-1: #3cc7e9;
+  --chart-2: #0061ee;
+  --chart-3: #ffb020;
+  --chart-4: #34bae9;
+  --chart-5: #2199eb;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
+
+/* Cifras y números de documento: Geist Mono con números tabulares. */
+@utility num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }

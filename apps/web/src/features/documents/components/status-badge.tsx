@@ -1,21 +1,34 @@
-const STATUS: Record<string, { label: string; className: string }> = {
-  draft: { label: 'Borrador', className: 'bg-amber-50 text-amber-800' },
-  issued: { label: 'Emitida', className: 'bg-emerald-50 text-emerald-700' },
-  accepted: { label: 'Aceptada', className: 'bg-emerald-50 text-emerald-700' },
-  rejected: { label: 'Rechazada', className: 'bg-red-50 text-red-700' },
-  cancelled: { label: 'Anulada', className: 'bg-zinc-100 text-zinc-600' },
+import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
+import { invoiceTone, type StatusTone } from '../status'
+
+export { invoiceTone }
+
+// Colores de estado según docs/DESIGN.md (sección 6). Siempre con texto, nunca sólo color.
+const TONE: Record<StatusTone, string> = {
+  draft: 'bg-slate-100 text-slate-700 dark:bg-slate-400/15 dark:text-slate-200',
+  issued: 'bg-blue-50 text-blue-800 dark:bg-brand/20 dark:text-blue-200',
+  accepted: 'bg-sky-50 text-sky-800 dark:bg-sky-400/15 dark:text-sky-200',
+  paid: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-200',
+  pending: 'bg-amber-50 text-amber-800 dark:bg-amber-400/15 dark:text-amber-200',
+  rejected: 'bg-red-50 text-red-800 dark:bg-red-400/15 dark:text-red-200',
+  cancelled: 'bg-zinc-100 text-zinc-700 dark:bg-slate-400/15 dark:text-slate-200',
 }
 
-export function StatusBadge({ status }: { status: string }) {
-  const style = STATUS[status] ?? { label: status, className: 'bg-zinc-100 text-zinc-600' }
+export function StatusBadge({ status, balance }: { status: string; balance?: number | null }) {
+  const { label, tone } = invoiceTone(status, balance)
   return (
-    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${style.className}`}>{style.label}</span>
+    <Badge variant="outline" className={cn('border-transparent font-medium', TONE[tone])}>
+      {label}
+    </Badge>
   )
 }
 
 export function LegacyBadge() {
   return (
-    <span className="inline-flex rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600">Histórico</span>
+    <Badge variant="outline" className="border-transparent bg-zinc-100 font-medium text-zinc-700 dark:bg-slate-400/15 dark:text-slate-200">
+      Histórico
+    </Badge>
   )
 }
 

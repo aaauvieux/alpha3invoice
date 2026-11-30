@@ -111,7 +111,7 @@ export async function createProduct(_prev: ProductFormState, formData: FormData)
   }
 
   revalidateProducts(data.id)
-  redirect(`/productos/${data.id}?creado=1`)
+  redirect(`/productos/${data.id}?flash=producto-creado`)
 }
 
 export async function updateProduct(_prev: ProductFormState, formData: FormData): Promise<ProductFormState> {
@@ -143,7 +143,7 @@ export async function updateProduct(_prev: ProductFormState, formData: FormData)
   if (!data) return { error: 'El producto no existe o no tienes acceso.', values }
 
   revalidateProducts(data.id)
-  redirect(`/productos/${data.id}?guardado=1`)
+  redirect(`/productos/${data.id}?flash=producto-guardado`)
 }
 
 export async function toggleProductActive(formData: FormData) {
@@ -167,10 +167,10 @@ export async function toggleProductActive(formData: FormData) {
     .update({ active: next, updated_at: new Date().toISOString() })
     .eq('id', idParsed.data)
     .eq('tenant_id', tenantId)
-  if (error) redirect(`/productos/${idParsed.data}?error=estado`)
+  if (error) redirect(`/productos/${idParsed.data}?flash=producto-estado-error`)
 
   revalidateProducts(idParsed.data)
-  redirect(`/productos/${idParsed.data}?estado=${next ? 'activado' : 'desactivado'}`)
+  redirect(`/productos/${idParsed.data}?flash=producto-${next ? 'activado' : 'desactivado'}`)
 }
 
 // Eliminar un producto es seguro: document_lines.product_id es ON DELETE SET NULL.
@@ -184,7 +184,7 @@ export async function deleteProduct(_prev: ProductFormState, formData: FormData)
   if (error) return { error: 'No se pudo eliminar el producto. Inténtalo de nuevo.' }
 
   revalidateProducts()
-  redirect('/productos?eliminado=1')
+  redirect('/productos?flash=producto-eliminado')
 }
 
 // ---------- Categorías ----------

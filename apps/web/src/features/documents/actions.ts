@@ -282,7 +282,7 @@ export async function issueInvoice(input: unknown): Promise<ActionResult> {
   revalidatePath('/facturas')
   revalidatePath(`/facturas/${parsed.data.id}`)
   revalidatePath('/dashboard')
-  redirect(`/facturas/${parsed.data.id}?emitida=1${pdfFailed ? '&pdf=error' : ''}`)
+  redirect(`/facturas/${parsed.data.id}?flash=${pdfFailed ? 'factura-emitida-pdf' : 'factura-emitida'}`)
 }
 
 export async function deleteDraft(id: string): Promise<ActionResult> {
@@ -310,7 +310,7 @@ export async function deleteDraft(id: string): Promise<ActionResult> {
 
   revalidatePath('/facturas')
   revalidatePath('/dashboard')
-  redirect('/facturas?eliminada=1')
+  redirect('/facturas?flash=factura-eliminada')
 }
 
 // Crea un borrador copiando cliente, cabecera y líneas (sin fechas ni número).
@@ -374,7 +374,7 @@ export async function duplicateInvoice(id: string): Promise<ActionResult> {
   }
 
   revalidatePath('/facturas')
-  redirect(`/facturas/${created.id}?duplicada=1`)
+  redirect(`/facturas/${created.id}?flash=factura-duplicada`)
 }
 
 // ---------- Búsquedas para los pickers ----------

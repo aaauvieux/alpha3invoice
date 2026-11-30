@@ -1,14 +1,25 @@
 import type { ReactNode } from 'react'
+import { AlertCircle, CheckCircle2, Info } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
-export function Alert({ tone, children }: { tone: 'error' | 'success' | 'info'; children: ReactNode }) {
-  const styles = {
-    error: 'border-red-200 bg-red-50 text-red-800',
-    success: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-    info: 'border-zinc-200 bg-zinc-50 text-zinc-700',
-  }[tone]
+type Tone = 'error' | 'success' | 'info'
+
+const TONES: Record<Tone, { box: string; icon: typeof Info }> = {
+  error: { box: 'border-destructive/30 bg-destructive/10 text-destructive dark:text-red-300', icon: AlertCircle },
+  success: {
+    box: 'border-emerald-600/30 bg-emerald-50 text-emerald-900 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-200',
+    icon: CheckCircle2,
+  },
+  info: { box: 'border-border bg-muted text-foreground', icon: Info },
+}
+
+// Aviso en línea (no toast). Errores con role="alert"; el resto con role="status".
+export function Alert({ tone, children }: { tone: Tone; children: ReactNode }) {
+  const { box, icon: Icon } = TONES[tone]
   return (
-    <div role={tone === 'error' ? 'alert' : 'status'} className={`rounded-lg border px-3 py-2.5 text-sm ${styles}`}>
-      {children}
+    <div role={tone === 'error' ? 'alert' : 'status'} className={cn('flex gap-2.5 rounded-lg border px-3 py-2.5 text-sm', box)}>
+      <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <div className="min-w-0">{children}</div>
     </div>
   )
 }

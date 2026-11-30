@@ -20,7 +20,7 @@ export function DefaultVatForm({ rates, current, canEdit }: { rates: VatOption[]
           name="default_vat_rate"
           defaultValue={String(current)}
           disabled={!canEdit}
-          className="block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 disabled:opacity-60 sm:max-w-xs"
+          className="block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:opacity-60 sm:max-w-xs"
         >
           {rates.map((option) => (
             <option key={option.rate} value={String(option.rate)}>

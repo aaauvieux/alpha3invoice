@@ -4,7 +4,6 @@ import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { ChevronLeft } from 'lucide-react'
 import * as z from 'zod'
-import { Alert } from '@/components/ui/alert'
 import { InvoiceEditor } from '@/features/documents/components/invoice-editor'
 import { InvoiceReadonly, type ReadonlyDocument } from '@/features/documents/components/invoice-readonly'
 import { loadDraftEditor } from '@/features/documents/editor-data'
@@ -21,17 +20,16 @@ import { getActiveTenant } from '@/lib/tenant'
 export const metadata = { title: 'Factura · Alpha3Invoice' }
 
 type Params = Promise<{ id: string }>
-type SearchParams = Promise<{ emitida?: string; duplicada?: string; guardado?: string; pdf?: string }>
 
-export default function FacturaPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
+export default function FacturaPage({ params }: { params: Params }) {
   return (
     <Suspense fallback={null}>
-      <FacturaDetail params={params} searchParams={searchParams} />
+      <FacturaDetail params={params} />
     </Suspense>
   )
 }
 
-async function FacturaDetail({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
+async function FacturaDetail({ params }: { params: Params }) {
   await connection()
   const { id } = await params
   if (!z.uuid().safeParse(id).success) notFound()
@@ -42,8 +40,6 @@ async function FacturaDetail({ params, searchParams }: { params: Params; searchP
 
   const doc = await getInvoice(tenantId, id)
   if (!doc) notFound()
-
-  const flags = await searchParams
 
   // Borrador propio: se edita.
   if (doc.status === 'draft' && doc.legacy_table === null) {
@@ -77,8 +73,7 @@ async function FacturaDetail({ params, searchParams }: { params: Params; searchP
             {billing.entityType === 'profesional' ? 'Profesional' : 'Empresa'} · Sin número hasta emitir.
           </p>
         </div>
-        {flags.duplicada === '1' ? <Alert tone="success">Copia creada como borrador.</Alert> : null}
-        <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
           <InvoiceEditor
             documentId={doc.id}
             header={editor.header}
@@ -129,11 +124,6 @@ async function FacturaDetail({ params, searchParams }: { params: Params; searchP
     legacy_table: doc.legacy_table,
   }
 
-  const flash =
-    flags.emitida === '1'
-      ? { tone: 'success' as const, text: 'Factura emitida correctamente.' }
-      : null
-
   return (
     <InvoiceReadonly
       doc={readonlyDoc}
@@ -156,8 +146,6 @@ async function FacturaDetail({ params, searchParams }: { params: Params; searchP
         surcharge_amount: Number(row.surcharge_amount),
       }))}
       balance={balance}
-      flash={flash}
-      pdfWarning={flags.pdf === 'error'}
       companyName={active.tenant.legal_name}
     />
   )

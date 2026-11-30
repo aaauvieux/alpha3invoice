@@ -4,7 +4,6 @@ import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { ChevronLeft, Pencil, Power } from 'lucide-react'
 import * as z from 'zod'
-import { Alert } from '@/components/ui/alert'
 import { Card } from '@/components/ui/card'
 import { DeleteCustomerDialog } from '@/features/customers/components/delete-customer-dialog'
 import { toggleCustomerActive } from '@/features/customers/actions'
@@ -15,19 +14,18 @@ import { getActiveTenant } from '@/lib/tenant'
 export const metadata = { title: 'Cliente · Alpha3Invoice' }
 
 type Params = Promise<{ id: string }>
-type SearchParams = Promise<{ creado?: string; guardado?: string; estado?: string; error?: string }>
 
-export default function ClienteFichaPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
+export default function ClienteFichaPage({ params }: { params: Params }) {
   return (
     <Suspense fallback={null}>
-      <ClienteFicha params={params} searchParams={searchParams} />
+      <ClienteFicha params={params} />
     </Suspense>
   )
 }
 
 const TABS = ['Documentos', 'Cobros', 'Proyectos'] as const
 
-async function ClienteFicha({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
+async function ClienteFicha({ params }: { params: Params }) {
   await connection()
   const { id } = await params
   if (!z.uuid().safeParse(id).success) notFound()
@@ -38,7 +36,6 @@ async function ClienteFicha({ params, searchParams }: { params: Params; searchPa
   const customer = await getCustomer(active.tenant.id, id)
   if (!customer) notFound()
 
-  const flash = flashMessage(await searchParams)
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -84,7 +81,6 @@ async function ClienteFicha({ params, searchParams }: { params: Params; searchPa
         </div>
       </div>
 
-      {flash ? <Alert tone={flash.tone}>{flash.text}</Alert> : null}
 
       <Card className="p-6">
         <dl className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
@@ -109,7 +105,7 @@ async function ClienteFicha({ params, searchParams }: { params: Params; searchPa
             aria-current={index === 0 ? 'true' : undefined}
             aria-disabled="true"
             className={`-mb-px border-b-2 px-3 pb-3 text-sm ${
-              index === 0 ? 'border-zinc-900 font-medium text-zinc-900' : 'border-transparent text-zinc-400'
+              index === 0 ? 'border-brand font-medium text-zinc-900' : 'border-transparent text-zinc-400'
             }`}
           >
             {tab}
@@ -154,13 +150,3 @@ function Field({
   )
 }
 
-function flashMessage(params: { creado?: string; guardado?: string; estado?: string; error?: string }):
-  | { tone: 'success' | 'error'; text: string }
-  | null {
-  if (params.creado === '1') return { tone: 'success', text: 'Cliente creado correctamente.' }
-  if (params.guardado === '1') return { tone: 'success', text: 'Cambios guardados.' }
-  if (params.estado === 'activado') return { tone: 'success', text: 'Cliente activado.' }
-  if (params.estado === 'desactivado') return { tone: 'success', text: 'Cliente desactivado.' }
-  if (params.error === 'estado') return { tone: 'error', text: 'No se pudo cambiar el estado del cliente.' }
-  return null
-}

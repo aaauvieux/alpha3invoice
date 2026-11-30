@@ -2,16 +2,16 @@
 
 import { useFormStatus } from 'react-dom'
 import type { ReactNode } from 'react'
+import { Loader2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 
+// Botón de envío de formulario sobre Button de shadcn. Muestra estado de carga mientras el formulario se envía.
 export function SubmitButton({ children, pendingLabel }: { children: ReactNode; pendingLabel?: string }) {
   const { pending } = useFormStatus()
   return (
-    <button
-      type="submit"
-      disabled={pending}
-      className="inline-flex w-full items-center justify-center rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60"
-    >
+    <Button type="submit" disabled={pending} className="w-full" aria-busy={pending || undefined}>
+      {pending ? <Loader2 data-icon="inline-start" className="animate-spin" aria-hidden /> : null}
       {pending && pendingLabel ? pendingLabel : children}
-    </button>
+    </Button>
   )
 }

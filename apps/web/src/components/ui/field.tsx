@@ -1,7 +1,11 @@
 import type { InputHTMLAttributes, ReactNode } from 'react'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { cn } from '@/lib/utils'
 
+// Clases de campo para elementos no envueltos por Field (p. ej. select nativo o textarea).
 export const inputClass =
-  'block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 aria-[invalid=true]:border-red-600'
+  'block w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30 aria-[invalid=true]:border-destructive disabled:cursor-not-allowed disabled:opacity-60'
 
 type FieldProps = {
   id: string
@@ -12,28 +16,31 @@ type FieldProps = {
   className?: string
 } & InputHTMLAttributes<HTMLInputElement>
 
-export function Field({ id, label, errors, hint, className = '', ...inputProps }: FieldProps) {
+// Campo de formulario: etiqueta arriba, error o ayuda debajo. Mantiene su API para los formularios existentes.
+export function Field({ id, label, errors, hint, className, disabled, ...inputProps }: FieldProps) {
   const error = errors?.[0]
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined
   return (
-    <div className={`space-y-1.5 ${className}`}>
-      <label htmlFor={id} className="block text-sm font-medium text-zinc-800">
-        {label}
-      </label>
-      <input
+    <div
+      className={cn('flex flex-col gap-1.5', className)}
+      data-invalid={error ? '' : undefined}
+      data-disabled={disabled ? '' : undefined}
+    >
+      <Label htmlFor={id}>{label}</Label>
+      <Input
         id={id}
         name={id}
+        disabled={disabled}
         aria-invalid={Boolean(error)}
         aria-describedby={describedBy}
-        className={inputClass}
         {...inputProps}
       />
       {error ? (
-        <p id={`${id}-error`} className="text-sm text-red-700">
+        <p id={`${id}-error`} className="text-sm text-destructive">
           {error}
         </p>
       ) : hint ? (
-        <p id={`${id}-hint`} className="text-sm text-zinc-500">
+        <p id={`${id}-hint`} className="text-sm text-muted-foreground">
           {hint}
         </p>
       ) : null}

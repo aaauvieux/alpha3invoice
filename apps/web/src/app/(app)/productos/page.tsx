@@ -95,7 +95,7 @@ async function ProductosList({ searchParams }: { searchParams: SearchParams }) {
           </Link>
           <Link
             href="/productos/nuevo"
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-zinc-800"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-hover"
           >
             <Plus className="size-4" aria-hidden />
             Nuevo producto
@@ -121,7 +121,7 @@ async function ProductosList({ searchParams }: { searchParams: SearchParams }) {
                 href={listHref(filters, { estado, page: 1 })}
                 aria-current={selected ? 'true' : undefined}
                 className={`rounded-md px-3 py-1.5 ${
-                  selected ? 'bg-zinc-900 font-medium text-white' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
+                  selected ? 'bg-brand font-medium text-white' : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
                 }`}
               >
                 {ESTADO_LABELS[estado]}

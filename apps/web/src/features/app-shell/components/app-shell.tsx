@@ -2,10 +2,28 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useState, type ReactNode } from 'react'
-import { ArrowLeftRight, ChevronsLeft, ChevronsRight, Menu, X } from 'lucide-react'
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowLeftRight, ChevronsLeft, ChevronsRight, LogOut, Menu, Monitor, Moon, Search, Sun } from 'lucide-react'
+import { BrandMark, BrandWordmark } from '@/components/brand/brand'
+import { FlashToast } from '@/components/flash-toast'
+import { useTheme, type Theme } from '@/components/theme/theme-provider'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { signOut } from '@/features/auth/actions'
+import { cn } from '@/lib/utils'
 import { NAV_SECTIONS, findNavLabel, isActivePath, type NavSection } from '../nav'
+import { CommandPalette } from './command-palette'
 
 type AppShellProps = {
   companyName: string
@@ -18,172 +36,227 @@ export function AppShell({ companyName, email, multiCompany, children }: AppShel
   const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
   const pageLabel = findNavLabel(pathname)
 
+  // Ctrl+K / Cmd+K abre la paleta desde cualquier pantalla.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault()
+        setPaletteOpen((open) => !open)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   return (
-    <div className="min-h-screen bg-zinc-50">
+    <div className="min-h-screen bg-background">
       <aside
-        className={`fixed inset-y-0 left-0 z-30 hidden border-r border-zinc-200 bg-white transition-[width] duration-200 md:block ${
+        className={cn(
+          'fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:flex',
           collapsed ? 'w-16' : 'w-60'
-        }`}
+        )}
       >
-        <SidebarContent
+        <SidebarNav
           sections={NAV_SECTIONS}
           pathname={pathname}
           collapsed={collapsed}
           onNavigate={() => undefined}
-          onToggle={() => setCollapsed((value) => !value)}
-          toggleLabel={collapsed ? 'Expandir menú' : 'Contraer menú'}
-          toggleIcon={collapsed ? ChevronsRight : ChevronsLeft}
+          footer={
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setCollapsed((value) => !value)}
+              aria-label={collapsed ? 'Expandir menú' : 'Contraer menú'}
+              className="text-slate-300 hover:bg-white/10 hover:text-white"
+            >
+              {collapsed ? <ChevronsRight aria-hidden /> : <ChevronsLeft aria-hidden />}
+            </Button>
+          }
         />
       </aside>
 
-      {drawerOpen ? (
-        <div className="fixed inset-0 z-40 md:hidden">
-          <button
-            type="button"
-            aria-label="Cerrar menú"
-            className="absolute inset-0 bg-zinc-900/30"
-            onClick={() => setDrawerOpen(false)}
-          />
-          <aside className="absolute inset-y-0 left-0 w-64 bg-white shadow-xl">
-            <SidebarContent
-              sections={NAV_SECTIONS}
-              pathname={pathname}
-              collapsed={false}
-              onNavigate={() => setDrawerOpen(false)}
-              onToggle={() => setDrawerOpen(false)}
-              toggleLabel="Cerrar menú"
-              toggleIcon={X}
-            />
-          </aside>
-        </div>
-      ) : null}
+      <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
+        <SheetContent side="left" className="w-72 gap-0 border-sidebar-border bg-sidebar p-0 text-sidebar-foreground md:hidden">
+          <SheetHeader className="sr-only">
+            <SheetTitle>Menú principal</SheetTitle>
+          </SheetHeader>
+          <SidebarNav sections={NAV_SECTIONS} pathname={pathname} collapsed={false} onNavigate={() => setDrawerOpen(false)} />
+        </SheetContent>
+      </Sheet>
 
-      <div className={`transition-[padding] duration-200 ${collapsed ? 'md:pl-16' : 'md:pl-60'}`}>
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-zinc-200 bg-white/90 px-4 backdrop-blur sm:px-6">
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(true)}
-            className="inline-flex size-9 items-center justify-center rounded-lg text-zinc-700 hover:bg-zinc-100 md:hidden"
-            aria-label="Abrir menú"
+      <div className={cn('transition-[padding] duration-200', collapsed ? 'md:pl-16' : 'md:pl-60')}>
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur sm:gap-3 sm:px-6">
+          <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setDrawerOpen(true)} aria-label="Abrir menú">
+            <Menu aria-hidden />
+          </Button>
+
+          <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{pageLabel ?? companyName}</h2>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="Buscar y navegar (Ctrl K)"
+            className="hidden text-muted-foreground sm:inline-flex"
           >
-            <Menu className="size-5" aria-hidden />
-          </button>
+            <Search data-icon="inline-start" aria-hidden />
+            Buscar
+            <kbd className="num ml-2 rounded border border-border px-1.5 text-[11px] text-muted-foreground">⌘K</kbd>
+          </Button>
+          <Button variant="ghost" size="icon" onClick={() => setPaletteOpen(true)} aria-label="Buscar" className="sm:hidden">
+            <Search aria-hidden />
+          </Button>
 
-          <div className="flex min-w-0 items-center gap-2">
-            <p className="truncate text-sm font-semibold text-zinc-900">{companyName}</p>
-            {multiCompany ? (
-              <Link
-                href="/seleccionar-empresa"
-                className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"
-              >
-                <ArrowLeftRight className="size-3.5" aria-hidden />
-                Cambiar
-              </Link>
-            ) : null}
-          </div>
-
-          <div className="ml-auto flex items-center gap-3">
-            {pageLabel ? <span className="hidden text-sm text-zinc-500 sm:inline">{pageLabel}</span> : null}
-            <UserMenu email={email} />
-          </div>
+          <TenantSwitcher companyName={companyName} multiCompany={multiCompany} />
+          <UserMenu email={email} />
         </header>
 
         <main className="px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
+
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      <Suspense fallback={null}>
+        <FlashToast />
+      </Suspense>
     </div>
   )
 }
 
-type SidebarContentProps = {
+function TenantSwitcher({ companyName, multiCompany }: { companyName: string; multiCompany: boolean }) {
+  if (!multiCompany) {
+    return <span className="hidden max-w-44 truncate text-sm text-muted-foreground lg:inline">{companyName}</span>
+  }
+  return (
+    <Button variant="ghost" size="sm" asChild className="max-w-48">
+      <Link href="/seleccionar-empresa" aria-label={`Empresa: ${companyName}. Cambiar de empresa`}>
+        <ArrowLeftRight data-icon="inline-start" aria-hidden />
+        <span className="hidden truncate md:inline">{companyName}</span>
+      </Link>
+    </Button>
+  )
+}
+
+function UserMenu({ email }: { email: string }) {
+  const { theme, setTheme } = useTheme()
+  const formRef = useRef<HTMLFormElement>(null)
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="sm" className="gap-2 px-2" aria-label="Menú de usuario">
+            <span className="hidden max-w-40 truncate text-sm text-muted-foreground xl:inline">{email}</span>
+            <span
+              aria-hidden
+              className="flex size-7 items-center justify-center rounded-full bg-brand-gradient text-xs font-semibold text-white"
+            >
+              {email.charAt(0).toUpperCase()}
+            </span>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-64">
+          <DropdownMenuLabel className="truncate font-normal text-muted-foreground">{email}</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel>Tema</DropdownMenuLabel>
+          <DropdownMenuRadioGroup value={theme} onValueChange={(value) => setTheme(value as Theme)}>
+            <DropdownMenuRadioItem value="light">
+              <Sun aria-hidden />
+              Claro
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="dark">
+              <Moon aria-hidden />
+              Oscuro
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="system">
+              <Monitor aria-hidden />
+              Sistema
+            </DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => formRef.current?.requestSubmit()}>
+            <LogOut aria-hidden />
+            Cerrar sesión
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <form ref={formRef} action={signOut} className="hidden" />
+    </>
+  )
+}
+
+type SidebarNavProps = {
   sections: NavSection[]
   pathname: string
   collapsed: boolean
   onNavigate: () => void
-  onToggle: () => void
-  toggleLabel: string
-  toggleIcon: typeof ChevronsLeft
+  footer?: ReactNode
 }
 
-function SidebarContent({
-  sections,
-  pathname,
-  collapsed,
-  onNavigate,
-  onToggle,
-  toggleLabel,
-  toggleIcon: ToggleIcon,
-}: SidebarContentProps) {
+// Navegación lateral. En modo colapsado sólo se ven iconos, cada uno con tooltip.
+function SidebarNav({ sections, pathname, collapsed, onNavigate, footer }: SidebarNavProps) {
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-14 items-center justify-between px-4">
-        {collapsed ? null : <span className="text-sm font-semibold text-zinc-900">Alpha3Invoice</span>}
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-label={toggleLabel}
-          className="inline-flex size-8 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
-        >
-          <ToggleIcon className="size-4" aria-hidden />
-        </button>
+      <div className={cn('flex h-14 shrink-0 items-center gap-2.5 px-4', collapsed && 'justify-center px-0')}>
+        <BrandMark height={collapsed ? 22 : 24} className="shrink-0" />
+        {collapsed ? null : <span className="font-brand truncate text-sm font-semibold text-white">Alpha3Invoice</span>}
       </div>
 
-      <nav aria-label="Principal" className="flex-1 space-y-5 overflow-y-auto px-2 pb-6">
+      <nav aria-label="Principal" className="flex-1 space-y-5 overflow-y-auto px-2 pb-4">
         {sections.map((section) => (
           <div key={section.title ?? 'inicio'} className="space-y-1">
             {section.title && !collapsed ? (
-              <p className="px-2.5 pb-1 text-xs font-medium text-zinc-500">{section.title}</p>
+              <p className="px-2.5 pb-1 text-xs font-medium text-slate-400">{section.title}</p>
             ) : null}
             {section.items.map((item) => {
               const active = isActivePath(pathname, item.href)
               const Icon = item.icon
-              return (
+              const link = (
                 <Link
-                  key={item.href}
                   href={item.href}
                   onClick={onNavigate}
                   aria-current={active ? 'page' : undefined}
-                  title={collapsed ? item.label : undefined}
-                  className={`flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm transition-colors ${
-                    active ? 'bg-zinc-900 font-medium text-white' : 'text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900'
-                  } ${collapsed ? 'justify-center' : ''}`}
+                  aria-label={collapsed ? item.label : undefined}
+                  className={cn(
+                    'relative flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                    active ? 'bg-white/10 font-medium text-white' : 'text-slate-300 hover:bg-white/5 hover:text-white',
+                    collapsed && 'justify-center px-0'
+                  )}
                 >
-                  <Icon className="size-4 shrink-0" aria-hidden />
-                  {collapsed ? <span className="sr-only">{item.label}</span> : item.label}
+                  {active ? (
+                    <span aria-hidden className="absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-brand-gradient" />
+                  ) : null}
+                  <Icon aria-hidden />
+                  {collapsed ? null : item.label}
                 </Link>
+              )
+              if (!collapsed) return <div key={item.href}>{link}</div>
+              return (
+                <Tooltip key={item.href}>
+                  <TooltipTrigger asChild>{link}</TooltipTrigger>
+                  <TooltipContent side="right">{item.label}</TooltipContent>
+                </Tooltip>
               )
             })}
           </div>
         ))}
       </nav>
-    </div>
-  )
-}
 
-function UserMenu({ email }: { email: string }) {
-  return (
-    <details className="relative">
-      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100 [&::-webkit-details-marker]:hidden">
-        <span className="hidden max-w-48 truncate sm:inline">{email}</span>
-        <span
-          className="inline-flex size-7 items-center justify-center rounded-full bg-zinc-200 text-xs font-semibold text-zinc-700"
-          aria-hidden
-        >
-          {email.charAt(0).toUpperCase()}
-        </span>
-      </summary>
-      <div className="absolute right-0 z-30 mt-2 w-56 rounded-lg border border-zinc-200 bg-white p-1 shadow-lg">
-        <p className="truncate px-2.5 py-2 text-xs text-zinc-500">{email}</p>
-        <form action={signOut}>
-          <button
-            type="submit"
-            className="w-full rounded-md px-2.5 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900"
-          >
-            Cerrar sesión
-          </button>
-        </form>
+      <div
+        className={cn(
+          'flex shrink-0 items-center gap-2 border-t border-sidebar-border px-4 py-3',
+          collapsed ? 'justify-center px-2' : 'justify-between'
+        )}
+      >
+        {collapsed ? null : (
+          <p className="flex items-center gap-2 text-xs text-slate-400">
+            by
+            <BrandWordmark tone="white" height={12} />
+          </p>
+        )}
+        {footer}
       </div>
-    </details>
+    </div>
   )
 }

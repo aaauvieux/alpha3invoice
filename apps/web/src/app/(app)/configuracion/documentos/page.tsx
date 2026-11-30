@@ -1,9 +1,9 @@
 import { Suspense } from 'react'
-import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { Alert } from '@/components/ui/alert'
 import { BackgroundSection, LogoSection, type ImageKind } from '@/features/branding/components/image-sections'
+import { DocTypeTabs } from '@/features/branding/components/doc-type-tabs'
 import { CreditNoteToggleForm, DefaultVatForm } from '@/features/branding/components/settings-forms'
 import { TemplateEditor } from '@/features/branding/components/template-editor'
 import { DOC_TYPE_LABELS, DOC_TYPES_WITHOUT_PDF } from '@/features/branding/labels'
@@ -12,7 +12,6 @@ import { isDocType } from '@/features/branding/schema'
 import {
   accentFallback,
   DEFAULT_MARGINS_MM,
-  DOC_TYPES,
   type DocType,
   type TemplateRow,
 } from '@/features/branding/template'
@@ -74,23 +73,7 @@ async function Documentos({ searchParams }: { searchParams: SearchParams }) {
 
       {!canEdit ? <Alert tone="info">Tienes acceso de solo lectura a esta configuración.</Alert> : null}
 
-      <nav aria-label="Tipo de documento" className="flex flex-wrap gap-2">
-        {DOC_TYPES.map((type) => {
-          const current = type === docType
-          return (
-            <Link
-              key={type}
-              href={`/configuracion/documentos?tipo=${type}`}
-              aria-current={current ? 'page' : undefined}
-              className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
-                current ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
-              }`}
-            >
-              {DOC_TYPE_LABELS[type]}
-            </Link>
-          )
-        })}
-      </nav>
+      <DocTypeTabs current={docType} />
 
       {DOC_TYPES_WITHOUT_PDF.includes(docType) ? (
         <Alert tone="info">

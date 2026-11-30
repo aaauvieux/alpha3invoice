@@ -4,7 +4,6 @@ import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { ChevronLeft, Pencil, Power } from 'lucide-react'
 import * as z from 'zod'
-import { Alert } from '@/components/ui/alert'
 import { Card } from '@/components/ui/card'
 import { DeleteProductDialog } from '@/features/products/components/delete-product-dialog'
 import { toggleProductActive } from '@/features/products/actions'
@@ -16,17 +15,16 @@ import { getActiveTenant } from '@/lib/tenant'
 export const metadata = { title: 'Producto · Alpha3Invoice' }
 
 type Params = Promise<{ id: string }>
-type SearchParams = Promise<{ creado?: string; guardado?: string; estado?: string; error?: string }>
 
-export default function ProductoFichaPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
+export default function ProductoFichaPage({ params }: { params: Params }) {
   return (
     <Suspense fallback={null}>
-      <ProductoFicha params={params} searchParams={searchParams} />
+      <ProductoFicha params={params} />
     </Suspense>
   )
 }
 
-async function ProductoFicha({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
+async function ProductoFicha({ params }: { params: Params }) {
   await connection()
   const { id } = await params
   if (!z.uuid().safeParse(id).success) notFound()
@@ -37,7 +35,6 @@ async function ProductoFicha({ params, searchParams }: { params: Params; searchP
   const product = await getProduct(active.tenant.id, id)
   if (!product) notFound()
 
-  const flash = flashMessage(await searchParams)
   const prices = previewPrices({
     unitPrice: product.unit_price,
     discountPct: product.discount_pct,
@@ -93,7 +90,6 @@ async function ProductoFicha({ params, searchParams }: { params: Params; searchP
         </div>
       </div>
 
-      {flash ? <Alert tone={flash.tone}>{flash.text}</Alert> : null}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="space-y-6 p-6 lg:col-span-2">
@@ -165,13 +161,3 @@ function Money({ label, value, hint, strong = false }: { label: string; value: s
   )
 }
 
-function flashMessage(params: { creado?: string; guardado?: string; estado?: string; error?: string }):
-  | { tone: 'success' | 'error'; text: string }
-  | null {
-  if (params.creado === '1') return { tone: 'success', text: 'Producto creado correctamente.' }
-  if (params.guardado === '1') return { tone: 'success', text: 'Cambios guardados.' }
-  if (params.estado === 'activado') return { tone: 'success', text: 'Producto activado.' }
-  if (params.estado === 'desactivado') return { tone: 'success', text: 'Producto desactivado.' }
-  if (params.error === 'estado') return { tone: 'error', text: 'No se pudo cambiar el estado del producto.' }
-  return null
-}

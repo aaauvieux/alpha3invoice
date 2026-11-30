@@ -2,9 +2,12 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { inputClass } from '@/components/ui/field'
 import { formatCurrency } from '@/lib/format'
 import { todayInMadrid } from '@/lib/dates'
@@ -135,8 +138,8 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
   const [message, setMessage] = useState<{ tone: 'success' | 'error' | 'info'; text: string } | null>(null)
   const [busy, setBusy] = useState<'save' | 'issue' | 'delete' | 'duplicate' | null>(null)
 
-  const issueRef = useRef<HTMLDialogElement>(null)
-  const deleteRef = useRef<HTMLDialogElement>(null)
+  const [issueOpen, setIssueOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const [issueDate, setIssueDate] = useState(todayInMadrid())
   const [issueError, setIssueError] = useState<string | null>(null)
 
@@ -219,7 +222,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
     setDocumentId(result.id)
     setServerTotals({ totals: result.totals, breakdown: result.breakdown })
     if (result.isNew) {
-      router.replace(`/facturas/${result.id}?guardado=1`)
+      router.replace(`/facturas/${result.id}?flash=factura-guardada`)
     }
     setMessage({ tone: 'success', text: 'Borrador guardado.' })
     return result.id
@@ -489,7 +492,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
               </button>
               <button
                 type="button"
-                onClick={() => deleteRef.current?.showModal()}
+                onClick={() => setDeleteOpen(true)}
                 disabled={busy !== null}
                 className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
               >
@@ -512,63 +515,51 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
             type="button"
             onClick={() => {
               setIssueError(null)
-              issueRef.current?.showModal()
+              setIssueOpen(true)
             }}
             disabled={busy !== null}
-            className="inline-flex items-center justify-center rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+            className="inline-flex items-center justify-center rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-50"
           >
             Emitir factura
           </button>
         </div>
       </div>
 
-      <dialog ref={issueRef} aria-labelledby="issue-title" className="w-[calc(100%-2rem)] max-w-md rounded-xl border border-zinc-200 bg-white p-0 shadow-xl backdrop:bg-zinc-900/30">
-        <div className="space-y-5 p-6">
-          <div className="space-y-2">
-            <h2 id="issue-title" className="text-lg font-semibold text-zinc-900">Emitir factura</h2>
-            <p className="text-sm text-zinc-600">
+      <Dialog open={issueOpen} onOpenChange={setIssueOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Emitir factura</DialogTitle>
+            <DialogDescription>
               Al emitir se asigna el número definitivo de la serie y la factura deja de ser editable. Esta acción no se puede deshacer.
-            </p>
-          </div>
+            </DialogDescription>
+          </DialogHeader>
           <DateField id="issue_date" label="Fecha de emisión" value={issueDate} onChange={setIssueDate} />
           {issueError ? <Alert tone="error">{issueError}</Alert> : null}
-          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <button type="button" onClick={() => issueRef.current?.close()} className="rounded-lg px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100">
-              Cancelar
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleIssue()}
-              disabled={busy !== null}
-              className="rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
-            >
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="ghost">Cancelar</Button>
+            </DialogClose>
+            <Button onClick={() => void handleIssue()} disabled={busy !== null}>
               {busy === 'issue' ? 'Emitiendo…' : 'Sí, emitir'}
-            </button>
-          </div>
-        </div>
-      </dialog>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-      <dialog ref={deleteRef} aria-labelledby="delete-draft-title" className="w-[calc(100%-2rem)] max-w-md rounded-xl border border-zinc-200 bg-white p-0 shadow-xl backdrop:bg-zinc-900/30">
-        <div className="space-y-5 p-6">
-          <div className="space-y-2">
-            <h2 id="delete-draft-title" className="text-lg font-semibold text-zinc-900">¿Eliminar el borrador?</h2>
-            <p className="text-sm text-zinc-600">Se borrarán el borrador y sus líneas. Las facturas emitidas no se pueden eliminar.</p>
-          </div>
-          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <button type="button" onClick={() => deleteRef.current?.close()} className="rounded-lg px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100">
-              Cancelar
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleDelete()}
-              disabled={busy !== null}
-              className="rounded-lg bg-red-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
-            >
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar el borrador?</AlertDialogTitle>
+            <AlertDialogDescription>Se borrarán el borrador y sus líneas. Las facturas emitidas no se pueden eliminar.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <Button variant="destructive" onClick={() => void handleDelete()} disabled={busy !== null}>
               {busy === 'delete' ? 'Eliminando…' : 'Sí, eliminar'}
-            </button>
-          </div>
-        </div>
-      </dialog>
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

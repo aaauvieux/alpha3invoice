@@ -1,59 +1,53 @@
 'use client'
 
-import { useActionState, useRef } from 'react'
+import { useActionState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
 import { SubmitButton } from '@/components/ui/submit-button'
 import { deleteCustomer, type CustomerFormState } from '../actions'
 
+// Confirmación de borrado. Si la acción tiene éxito redirige; el diálogo no necesita cerrarse a mano.
 export function DeleteCustomerDialog({ id, name }: { id: string; name: string }) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
   const [state, formAction] = useActionState<CustomerFormState, FormData>(deleteCustomer, null)
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => dialogRef.current?.showModal()}
-        className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
-      >
-        <Trash2 className="size-4" aria-hidden />
-        Eliminar
-      </button>
-
-      <dialog
-        ref={dialogRef}
-        aria-labelledby="delete-title"
-        className="w-[calc(100%-2rem)] max-w-md rounded-xl border border-zinc-200 bg-white p-0 shadow-xl backdrop:bg-zinc-900/30"
-      >
-        <form action={formAction} className="space-y-5 p-6">
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive">
+          <Trash2 data-icon="inline-start" />
+          Eliminar
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <form action={formAction} className="contents">
           <input type="hidden" name="id" value={id} />
-          <div className="space-y-2">
-            <h2 id="delete-title" className="text-lg font-semibold text-zinc-900">
-              ¿Eliminar a {name}?
-            </h2>
-            <p className="text-sm text-zinc-600">
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar a {name}?</AlertDialogTitle>
+            <AlertDialogDescription>
               Esta acción no se puede deshacer. Si el cliente tiene documentos o cobros, no se podrá eliminar: en ese caso
               desactívalo.
-            </p>
-          </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
 
           {state?.error ? <Alert tone="error">{state.error}</Alert> : null}
 
-          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              onClick={() => dialogRef.current?.close()}
-              className="inline-flex items-center justify-center rounded-lg px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
-            >
-              Cancelar
-            </button>
-            <div className="sm:w-44">
-              <SubmitButton pendingLabel="Eliminando…">Sí, eliminar</SubmitButton>
-            </div>
-          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel type="button">Cancelar</AlertDialogCancel>
+            <SubmitButton pendingLabel="Eliminando…">Sí, eliminar</SubmitButton>
+          </AlertDialogFooter>
         </form>
-      </dialog>
-    </>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }

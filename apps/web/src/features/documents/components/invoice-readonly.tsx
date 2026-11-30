@@ -60,16 +60,12 @@ export function InvoiceReadonly({
   lines,
   breakdown,
   balance,
-  flash,
-  pdfWarning = false,
   companyName,
 }: {
   doc: ReadonlyDocument
   lines: ReadonlyLine[]
   breakdown: ReadonlyBreakdown[]
   balance: number | null
-  flash: { tone: 'success'; text: string } | null
-  pdfWarning?: boolean
   companyName: string
 }) {
   const isLegacy = doc.legacy_table !== null
@@ -123,14 +119,6 @@ export function InvoiceReadonly({
         </div>
       </div>
 
-      {flash ? (
-        <Alert text={flash.text} />
-      ) : null}
-      {pdfWarning ? (
-        <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
-          La factura se emitió, pero no se pudo generar el PDF. Se volverá a intentar al abrirlo.
-        </div>
-      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="space-y-4 p-6 lg:col-span-2">
@@ -226,13 +214,6 @@ export function InvoiceReadonly({
   )
 }
 
-function Alert({ text }: { text: string }) {
-  return (
-    <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
-      {text}
-    </div>
-  )
-}
 
 function Field({ label, value, className = '' }: { label: string; value: string | null; className?: string }) {
   return (

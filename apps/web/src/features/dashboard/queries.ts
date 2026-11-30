@@ -1,0 +1,104 @@
+import 'server-only'
+import { createClient } from '@/lib/supabase/server'
+import { getBalances, getPendingCollection } from '@/features/documents/queries'
+import { shiftMonth } from './math'
+
+// Datos del dashboard. Todas las fechas son solo día (YYYY-MM-DD) y se agregan como texto:
+// así no hay desfase de zona horaria. "Mes actual" y "año" se calculan en Europe/Madrid (todayYmd).
+
+export type MonthPoint = { month: string; total: number }
+export type RecentInvoice = { id: string; number: string; customer: string; total: number; status: string; issueDate: string | null; balance: number | null }
+export type TopCustomer = { name: string; total: number; count: number }
+
+export type DashboardData = {
+  thisMonth: { total: number; count: number }
+  previousMonth: { total: number; count: number }
+  pending: number
+  series: MonthPoint[]
+  recent: RecentInvoice[]
+  topCustomers: TopCustomer[]
+  yearTotal: number
+}
+
+const ISSUED = ['issued', 'accepted']
+
+
+export async function getDashboardData(tenantId: string, todayYmd: string): Promise<DashboardData> {
+  const supabase = await createClient()
+  const thisMonthKey = todayYmd.slice(0, 7)
+  const previousMonthKey = shiftMonth(todayYmd, -1)
+  const yearKey = todayYmd.slice(0, 4)
+  const seriesFrom = `${shiftMonth(todayYmd, -11)}-01`
+  const yearFrom = `${yearKey}-01-01`
+
+  const [issued, recent, pending] = await Promise.all([
+    supabase
+      .from('documents')
+      .select('issue_date, total, customer_name')
+      .eq('tenant_id', tenantId)
+      .eq('doc_type', 'invoice')
+      .in('status', ISSUED)
+      .gte('issue_date', seriesFrom),
+    supabase
+      .from('documents')
+      .select('id, full_number, customer_name, total, status, issue_date')
+      .eq('tenant_id', tenantId)
+      .eq('doc_type', 'invoice')
+      .order('issue_date', { ascending: false, nullsFirst: true })
+      .order('created_at', { ascending: false })
+      .limit(5),
+    getPendingCollection(tenantId),
+  ])
+  if (issued.error) throw new Error(`No se pudo calcular el resumen: ${issued.error.message}`)
+  if (recent.error) throw new Error(`No se pudieron cargar las facturas recientes: ${recent.error.message}`)
+
+  const byMonth = new Map<string, { total: number; count: number }>()
+  for (let i = 11; i >= 0; i--) byMonth.set(shiftMonth(todayYmd, -i), { total: 0, count: 0 })
+
+  let yearTotal = 0
+  const customers = new Map<string, { total: number; count: number }>()
+
+  for (const row of issued.data ?? []) {
+    const date = row.issue_date
+    if (!date) continue
+    const key = date.slice(0, 7)
+    const bucket = byMonth.get(key)
+    const amount = Number(row.total)
+    if (bucket) {
+      bucket.total += amount
+      bucket.count += 1
+    }
+    if (date >= yearFrom) {
+      yearTotal += amount
+      const name = row.customer_name ?? 'Sin nombre'
+      const current = customers.get(name) ?? { total: 0, count: 0 }
+      customers.set(name, { total: current.total + amount, count: current.count + 1 })
+    }
+  }
+
+  const topCustomers = [...customers.entries()]
+    .map(([name, value]) => ({ name, ...value }))
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 5)
+
+  const recentRows = recent.data ?? []
+  const balances = await getBalances(recentRows.map((row) => row.id))
+
+  return {
+    thisMonth: byMonth.get(thisMonthKey) ?? { total: 0, count: 0 },
+    previousMonth: byMonth.get(previousMonthKey) ?? { total: 0, count: 0 },
+    pending,
+    series: [...byMonth.entries()].map(([month, value]) => ({ month, total: value.total })),
+    recent: recentRows.map((row) => ({
+      id: row.id,
+      number: row.full_number ?? 'Borrador',
+      customer: row.customer_name ?? '',
+      total: Number(row.total),
+      status: row.status,
+      issueDate: row.issue_date,
+      balance: row.status === 'issued' ? (balances[row.id] ?? null) : null,
+    })),
+    topCustomers,
+    yearTotal,
+  }
+}

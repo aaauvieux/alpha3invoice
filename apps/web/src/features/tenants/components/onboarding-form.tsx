@@ -28,7 +28,7 @@ export function OnboardingForm() {
           {ENTITY_OPTIONS.map((option, index) => (
             <label
               key={option.value}
-              className="flex cursor-pointer items-start gap-3 rounded-lg border border-zinc-300 bg-white p-3 has-[:checked]:border-zinc-900 has-[:checked]:ring-2 has-[:checked]:ring-zinc-900/10"
+              className="flex cursor-pointer items-start gap-3 rounded-lg border border-zinc-300 bg-white p-3 has-[:checked]:border-brand has-[:checked]:ring-2 has-[:checked]:ring-zinc-900/10"
             >
               <input
                 type="radio"

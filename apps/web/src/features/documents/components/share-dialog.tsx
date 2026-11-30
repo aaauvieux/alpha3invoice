@@ -3,10 +3,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, Link2, Mail, MessageCircle } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { formatTimestamp } from '@/lib/dates'
+import { cn } from '@/lib/utils'
 import { createInvoiceShareLink } from '../share/actions'
 import { DEFAULT_SHARE_DAYS, SHARE_DAY_OPTIONS, type ShareDays } from '../share/days'
 import { buildMailtoUrl, buildShareMessage, buildWhatsAppUrl, invoiceSubject } from '../share/message'
+import { inputClass } from '@/components/ui/field'
 
 export type ShareDialogProps = {
   documentId: string
@@ -26,7 +32,6 @@ type ShareState =
 const COPY_FEEDBACK_MS = 2000
 
 export function ShareDialog(props: ShareDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [days, setDays] = useState<ShareDays>(DEFAULT_SHARE_DAYS)
   const [share, setShare] = useState<ShareState>({ status: 'idle' })
@@ -78,92 +83,78 @@ export function ShareDialog(props: ShareDialogProps) {
     : null
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => dialogRef.current?.showModal()}
-        className="inline-flex items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
-      >
-        <Link2 className="size-4" aria-hidden />
-        Compartir
-      </button>
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="outline">
+          <Link2 data-icon="inline-start" />
+          Compartir
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Compartir factura</DialogTitle>
+          <DialogDescription>
+            Genera un enlace temporal de descarga. Cualquiera que lo tenga podrá abrir el PDF hasta que caduque.
+          </DialogDescription>
+        </DialogHeader>
 
-      <dialog
-        ref={dialogRef}
-        aria-labelledby="share-title"
-        className="w-[calc(100%-2rem)] max-w-lg rounded-xl border border-zinc-200 bg-white p-0 shadow-xl backdrop:bg-zinc-900/30"
-      >
-        <div className="space-y-5 p-6">
-          <div className="space-y-1">
-            <h2 id="share-title" className="text-lg font-semibold text-zinc-900">Compartir factura</h2>
-            <p className="text-sm text-zinc-600">
-              Genera un enlace temporal de descarga. Cualquiera que lo tenga podrá abrir el PDF hasta que caduque.
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <label className="flex-1 space-y-1.5">
-              <span className="block text-sm font-medium text-zinc-800">Validez</span>
-              <select
-                value={days}
-                onChange={(event) => setDays(Number(event.target.value) as ShareDays)}
-                className="block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900"
-              >
-                {SHARE_DAY_OPTIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {option} días
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              onClick={() => void generate()}
-              disabled={share.status === 'loading'}
-              className="rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="flex flex-1 flex-col gap-1.5">
+            <Label htmlFor="share-days">Validez</Label>
+            <select
+              id="share-days"
+              value={days}
+              onChange={(event) => setDays(Number(event.target.value) as ShareDays)}
+              className={inputClass}
             >
-              {share.status === 'loading' ? 'Generando…' : 'Generar enlace'}
-            </button>
+              {SHARE_DAY_OPTIONS.map((option) => (
+                <option key={option} value={option}>
+                  {option} días
+                </option>
+              ))}
+            </select>
           </div>
+          <Button onClick={() => void generate()} disabled={share.status === 'loading'}>
+            {share.status === 'loading' ? 'Generando…' : 'Generar enlace'}
+          </Button>
+        </div>
 
-          {share.status === 'error' ? <Alert tone="error">{share.message}</Alert> : null}
+        {share.status === 'error' ? <Alert tone="error">{share.message}</Alert> : null}
 
-          {ready ? (
-            <div className="space-y-4">
-              <div className="flex gap-2">
-                <input
-                  readOnly
-                  value={ready.url}
-                  aria-label="Enlace de la factura"
-                  onFocus={(event) => event.currentTarget.select()}
-                  className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-zinc-50 px-3 py-2 text-sm text-zinc-700"
-                />
-                <button
-                  type="button"
-                  onClick={() => void copy(ready.url)}
-                  className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
-                >
-                  {copied ? <Check className="size-4 text-emerald-700" aria-hidden /> : <Copy className="size-4" aria-hidden />}
-                  {copied ? 'Copiado' : 'Copiar'}
-                </button>
-              </div>
+        {ready ? (
+          <div className="flex flex-col gap-4">
+            <div className="flex gap-2">
+              <Input
+                readOnly
+                value={ready.url}
+                aria-label="Enlace de la factura"
+                onFocus={(event) => event.currentTarget.select()}
+                className="min-w-0 flex-1 bg-muted"
+              />
+              <Button variant="outline" onClick={() => void copy(ready.url)} className="shrink-0">
+                {copied ? <Check className="text-emerald-700 dark:text-emerald-300" aria-hidden /> : <Copy aria-hidden />}
+                {copied ? 'Copiado' : 'Copiar'}
+              </Button>
+            </div>
 
-              <p className="text-sm text-zinc-600">
-                {ready.expiresAt
-                  ? `El enlace caduca el ${formatTimestamp(ready.expiresAt)}.`
-                  : 'Enlace externo de la factura histórica, sin fecha de caducidad.'}
-              </p>
+            <p className="text-sm text-muted-foreground">
+              {ready.expiresAt
+                ? `El enlace caduca el ${formatTimestamp(ready.expiresAt)}.`
+                : 'Enlace externo de la factura histórica, sin fecha de caducidad.'}
+            </p>
 
-              <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button variant="outline" asChild className="flex-1">
                 <a
                   href={message ? buildWhatsAppUrl(message) : undefined}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
                 >
-                  <MessageCircle className="size-4" aria-hidden />
+                  <MessageCircle data-icon="inline-start" aria-hidden />
                   WhatsApp
                 </a>
+              </Button>
+              <Button variant="outline" asChild className={cn('flex-1')}>
                 <a
                   href={
                     message
@@ -174,27 +165,21 @@ export function ShareDialog(props: ShareDialogProps) {
                         })
                       : undefined
                   }
-                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
                 >
-                  <Mail className="size-4" aria-hidden />
+                  <Mail data-icon="inline-start" aria-hidden />
                   Email
                 </a>
-              </div>
+              </Button>
             </div>
-          ) : null}
-
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => dialogRef.current?.close()}
-              className="rounded-lg px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100"
-            >
-              Cerrar
-            </button>
           </div>
-        </div>
-      </dialog>
-    </>
+        ) : null}
+
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="ghost">Cerrar</Button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
-

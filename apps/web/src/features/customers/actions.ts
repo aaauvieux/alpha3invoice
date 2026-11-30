@@ -106,7 +106,7 @@ export async function createCustomer(
   }
 
   revalidateCustomers(data.id)
-  redirect(`/clientes/${data.id}?creado=1`)
+  redirect(`/clientes/${data.id}?flash=cliente-creado`)
 }
 
 export async function updateCustomer(
@@ -143,7 +143,7 @@ export async function updateCustomer(
   if (!data) return { error: 'El cliente no existe o no tienes acceso.', values }
 
   revalidateCustomers(data.id)
-  redirect(`/clientes/${data.id}?guardado=1`)
+  redirect(`/clientes/${data.id}?flash=cliente-guardado`)
 }
 
 export async function toggleCustomerActive(formData: FormData) {
@@ -167,10 +167,10 @@ export async function toggleCustomerActive(formData: FormData) {
     .update({ active: next, updated_at: new Date().toISOString() })
     .eq('id', idParsed.data)
     .eq('tenant_id', tenantId)
-  if (error) redirect(`/clientes/${idParsed.data}?error=estado`)
+  if (error) redirect(`/clientes/${idParsed.data}?flash=cliente-estado-error`)
 
   revalidateCustomers(idParsed.data)
-  redirect(`/clientes/${idParsed.data}?estado=${next ? 'activado' : 'desactivado'}`)
+  redirect(`/clientes/${idParsed.data}?flash=cliente-${next ? 'activado' : 'desactivado'}`)
 }
 
 export async function deleteCustomer(
@@ -191,5 +191,5 @@ export async function deleteCustomer(
   if (error) return { error: mapDbError(error.code).error }
 
   revalidateCustomers()
-  redirect('/clientes?eliminado=1')
+  redirect('/clientes?flash=cliente-eliminado')
 }

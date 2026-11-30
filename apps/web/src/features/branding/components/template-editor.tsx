@@ -140,7 +140,7 @@ export function TemplateEditor({ docType, readOnlyMessage, initial, accentFallba
                 onChange={(event) => setAccent(event.target.value)}
                 placeholder={accentFallback}
                 aria-invalid={Boolean(fieldError('accent_color'))}
-                className="block w-32 rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 aria-[invalid=true]:border-red-600"
+                className="block w-32 rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 aria-[invalid=true]:border-red-600"
               />
               {accent ? (
                 <button
@@ -171,7 +171,7 @@ export function TemplateEditor({ docType, readOnlyMessage, initial, accentFallba
               value={footer}
               onChange={(event) => setFooter(event.target.value)}
               aria-invalid={Boolean(fieldError('footer_text'))}
-              className="block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 aria-[invalid=true]:border-red-600"
+              className="block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 aria-[invalid=true]:border-red-600"
             />
             <div className="flex justify-between text-sm">
               {fieldError('footer_text') ? (
@@ -260,7 +260,7 @@ function MarginField({
             value={value}
             onChange={(event) => onChange(event.target.value)}
             aria-invalid={Boolean(error)}
-            className="w-20 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-right text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 aria-[invalid=true]:border-red-600"
+            className="w-20 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-right text-sm text-zinc-900 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 aria-[invalid=true]:border-red-600"
           />
           <span className="text-sm text-zinc-500">mm</span>
         </div>
