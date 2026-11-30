@@ -16,6 +16,8 @@ import { changeRatio } from '@/features/dashboard/math'
 import { getDashboardData, type DashboardData } from '@/features/dashboard/queries'
 import { StatusBadge } from '@/features/documents/components/status-badge'
 import { PaymentBadge } from '@/features/payments/components/payment-badge'
+import { AgingBar } from '@/features/statements/components/aging-bar'
+import { overdueOf } from '@/features/statements/aging'
 import { paymentStatusBadge } from '@/features/payments/status'
 import { formatCurrency } from '@/lib/format'
 import { formatDateOnly, todayInMadrid } from '@/lib/dates'
@@ -134,6 +136,27 @@ async function Dashboard() {
         </Card>
 
         <TopCustomers customers={data.topCustomers} year={todayYmd.slice(0, 4)} total={data.yearTotal} />
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-3">
+        <Card className="xl:col-span-2">
+          <CardHeader>
+            <CardTitle>Antigüedad de saldos</CardTitle>
+            <CardDescription>
+              {overdueOf(data.aging) > 0
+                ? `${formatCurrency(overdueOf(data.aging))} vencido sin cobrar`
+                : 'Nada vencido'}
+            </CardDescription>
+            <CardAction>
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/informes/antiguedad">Ver informe</Link>
+              </Button>
+            </CardAction>
+          </CardHeader>
+          <CardContent>
+            <AgingBar totals={data.aging} label="Saldo pendiente por tramo de antigüedad" />
+          </CardContent>
+        </Card>
       </div>
 
       <RecentInvoices invoices={data.recent} />

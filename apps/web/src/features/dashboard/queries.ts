@@ -2,6 +2,8 @@ import 'server-only'
 import { createClient } from '@/lib/supabase/server'
 import { getBalances, getConversions, getPendingCollection, paymentStatusesOf } from '@/features/documents/queries'
 import { getOverdueCollection } from '@/features/payments/queries'
+import { agingTotals, type AgingTotals } from '@/features/statements/aging'
+import { getReceivables } from '@/features/statements/queries'
 import { shiftMonth } from './math'
 
 // Datos del dashboard. Todas las fechas son solo día (YYYY-MM-DD) y se agregan como texto:
@@ -35,6 +37,8 @@ export type DashboardData = {
   yearTotal: number
   // Presupuestos abiertos: emitidos, sin respuesta, sin convertir y no caducados.
   openQuotes: { count: number; total: number }
+  // Antigüedad de saldos sin facturas históricas.
+  aging: AgingTotals
 }
 
 const ISSUED = ['issued', 'accepted']
@@ -48,7 +52,7 @@ export async function getDashboardData(tenantId: string, todayYmd: string): Prom
   const seriesFrom = `${shiftMonth(todayYmd, -11)}-01`
   const yearFrom = `${yearKey}-01-01`
 
-  const [issued, recent, pending, overdue] = await Promise.all([
+  const [issued, recent, pending, overdue, receivables] = await Promise.all([
     supabase
       .from('documents')
       .select('issue_date, total, customer_name')
@@ -66,6 +70,7 @@ export async function getDashboardData(tenantId: string, todayYmd: string): Prom
       .limit(5),
     getPendingCollection(tenantId),
     getOverdueCollection(tenantId),
+    getReceivables(tenantId),
   ])
   if (issued.error) throw new Error(`No se pudo calcular el resumen: ${issued.error.message}`)
   if (recent.error) throw new Error(`No se pudieron cargar las facturas recientes: ${recent.error.message}`)
@@ -145,5 +150,6 @@ export async function getDashboardData(tenantId: string, todayYmd: string): Prom
     topCustomers,
     yearTotal,
     openQuotes,
+    aging: agingTotals(receivables, false),
   }
 }

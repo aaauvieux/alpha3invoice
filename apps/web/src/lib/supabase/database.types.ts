@@ -180,6 +180,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "document_lines_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "receivables_open"
+            referencedColumns: ["document_id"]
+          },
+          {
             foreignKeyName: "document_lines_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
@@ -233,6 +240,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "document_links_from_document_id_fkey"
+            columns: ["from_document_id"]
+            isOneToOne: false
+            referencedRelation: "receivables_open"
+            referencedColumns: ["document_id"]
+          },
+          {
             foreignKeyName: "document_links_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
@@ -252,6 +266,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "documents"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "document_links_to_document_id_fkey"
+            columns: ["to_document_id"]
+            isOneToOne: false
+            referencedRelation: "receivables_open"
+            referencedColumns: ["document_id"]
           },
         ]
       }
@@ -493,6 +514,13 @@ export type Database = {
             foreignKeyName: "documents_customer_id_fkey"
             columns: ["customer_id"]
             isOneToOne: false
+            referencedRelation: "customer_balances"
+            referencedColumns: ["customer_id"]
+          },
+          {
+            foreignKeyName: "documents_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
             referencedRelation: "customers"
             referencedColumns: ["id"]
           },
@@ -518,6 +546,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "documents_rectified_document_id_fkey"
+            columns: ["rectified_document_id"]
+            isOneToOne: false
+            referencedRelation: "receivables_open"
+            referencedColumns: ["document_id"]
+          },
+          {
             foreignKeyName: "documents_series_id_fkey"
             columns: ["series_id"]
             isOneToOne: false
@@ -537,6 +572,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "documents"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_source_document_id_fkey"
+            columns: ["source_document_id"]
+            isOneToOne: false
+            referencedRelation: "receivables_open"
+            referencedColumns: ["document_id"]
           },
           {
             foreignKeyName: "documents_tenant_id_fkey"
@@ -742,6 +784,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "payment_allocations_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "receivables_open"
+            referencedColumns: ["document_id"]
+          },
+          {
             foreignKeyName: "payment_allocations_payment_id_fkey"
             columns: ["payment_id"]
             isOneToOne: false
@@ -836,6 +885,13 @@ export type Database = {
             foreignKeyName: "payments_customer_id_fkey"
             columns: ["customer_id"]
             isOneToOne: false
+            referencedRelation: "customer_balances"
+            referencedColumns: ["customer_id"]
+          },
+          {
+            foreignKeyName: "payments_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
             referencedRelation: "customers"
             referencedColumns: ["id"]
           },
@@ -852,6 +908,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "documents"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "receivables_open"
+            referencedColumns: ["document_id"]
           },
           {
             foreignKeyName: "payments_series_id_fkey"
@@ -1135,6 +1198,13 @@ export type Database = {
             foreignKeyName: "projects_customer_id_fkey"
             columns: ["customer_id"]
             isOneToOne: false
+            referencedRelation: "customer_balances"
+            referencedColumns: ["customer_id"]
+          },
+          {
+            foreignKeyName: "projects_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
             referencedRelation: "customers"
             referencedColumns: ["id"]
           },
@@ -1262,6 +1332,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "recurring_plans_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customer_balances"
+            referencedColumns: ["customer_id"]
+          },
           {
             foreignKeyName: "recurring_plans_customer_id_fkey"
             columns: ["customer_id"]
@@ -1596,6 +1673,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "verifactu_records_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "receivables_open"
+            referencedColumns: ["document_id"]
+          },
+          {
             foreignKeyName: "verifactu_records_previous_record_id_fkey"
             columns: ["previous_record_id"]
             isOneToOne: false
@@ -1613,6 +1697,31 @@ export type Database = {
       }
     }
     Views: {
+      customer_balances: {
+        Row: {
+          active: boolean | null
+          balance: number | null
+          customer_id: string | null
+          invoiced: number | null
+          last_invoice_date: string | null
+          last_payment_date: string | null
+          legal_name: string | null
+          nif: string | null
+          overdue: number | null
+          paid: number | null
+          tenant_id: string | null
+          unapplied: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customers_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       document_balances: {
         Row: {
           balance: number | null
@@ -1630,6 +1739,13 @@ export type Database = {
           total: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "documents_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customer_balances"
+            referencedColumns: ["customer_id"]
+          },
           {
             foreignKeyName: "documents_customer_id_fkey"
             columns: ["customer_id"]
@@ -1668,6 +1784,13 @@ export type Database = {
             referencedRelation: "documents"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "document_links_from_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "receivables_open"
+            referencedColumns: ["document_id"]
+          },
         ]
       }
       document_tax_breakdown: {
@@ -1694,6 +1817,13 @@ export type Database = {
             referencedRelation: "documents"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "document_lines_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "receivables_open"
+            referencedColumns: ["document_id"]
+          },
         ]
       }
       payment_summaries: {
@@ -1714,11 +1844,57 @@ export type Database = {
             foreignKeyName: "payments_customer_id_fkey"
             columns: ["customer_id"]
             isOneToOne: false
+            referencedRelation: "customer_balances"
+            referencedColumns: ["customer_id"]
+          },
+          {
+            foreignKeyName: "payments_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
             referencedRelation: "customers"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "payments_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      receivables_open: {
+        Row: {
+          balance: number | null
+          bucket: string | null
+          customer_id: string | null
+          customer_name: string | null
+          days_overdue: number | null
+          document_id: string | null
+          due_date: string | null
+          full_number: string | null
+          is_legacy: boolean | null
+          issue_date: string | null
+          tenant_id: string | null
+          total: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documents_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customer_balances"
+            referencedColumns: ["customer_id"]
+          },
+          {
+            foreignKeyName: "documents_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "documents_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
@@ -1762,6 +1938,21 @@ export type Database = {
       create_tenant: {
         Args: { p_entity_type?: string; p_legal_name: string; p_nif: string }
         Returns: string
+      }
+      customer_statement: {
+        Args: { p_customer: string; p_from?: string; p_to?: string }
+        Returns: {
+          balance: number
+          credit: number
+          debit: number
+          description: string
+          document_id: string
+          movement_date: string
+          number: string
+          payment_id: string
+          row_type: string
+          sort_key: number
+        }[]
       }
       issue_document: {
         Args: {

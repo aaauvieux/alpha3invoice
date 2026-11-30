@@ -9,13 +9,17 @@ import { DeleteCustomerDialog } from '@/features/customers/components/delete-cus
 import { toggleCustomerActive } from '@/features/customers/actions'
 import { getCustomer } from '@/features/customers/queries'
 import { CustomerCobros } from '@/features/payments/components/customer-cobros'
+import { CustomerStatement } from '@/features/statements/components/customer-statement'
+import { periodFromParams } from '@/features/statements/exports'
+import type { Period } from '@/features/statements/periods'
+import { todayInMadrid } from '@/lib/dates'
 import { formatIban } from '@/lib/validators/iban'
 import { getActiveTenant } from '@/lib/tenant'
 
 export const metadata = { title: 'Cliente · Alpha3Invoice' }
 
 type Params = Promise<{ id: string }>
-type SearchParams = Promise<{ tab?: string }>
+type SearchParams = Promise<{ tab?: string; periodo?: string; desde?: string; hasta?: string }>
 
 export default function ClienteFichaPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   return (
@@ -29,14 +33,18 @@ async function ClienteFicha({ params, searchParams }: { params: Params; searchPa
   await connection()
   const { id } = await params
   if (!z.uuid().safeParse(id).success) notFound()
-  const { tab } = await searchParams
+  const { tab, periodo, desde, hasta } = await searchParams
 
   const active = await getActiveTenant()
   if (!active) redirect('/')
 
   const customer = await getCustomer(active.tenant.id, id)
   if (!customer) notFound()
-  const section = tab === 'cobros' ? 'cobros' : 'documentos'
+  const section = tab === 'cobros' ? 'cobros' : tab === 'cuenta' ? 'cuenta' : 'documentos'
+  const todayYmd = todayInMadrid()
+  const requested = periodFromParams({ periodo, desde, hasta }, todayYmd)
+  const period = requested.ok ? requested.period : (periodFromParams({ periodo: 'year' }, todayYmd) as { ok: true; period: Period }).period
+  const periodError = requested.ok ? null : requested.error
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -106,6 +114,9 @@ async function ClienteFicha({ params, searchParams }: { params: Params; searchPa
         <TabLink href={`/clientes/${customer.id}?tab=cobros`} active={section === 'cobros'}>
           Cobros
         </TabLink>
+        <TabLink href={`/clientes/${customer.id}?tab=cuenta`} active={section === 'cuenta'}>
+          Estado de cuenta
+        </TabLink>
         <span aria-disabled="true" className="-mb-px border-b-2 border-transparent px-3 pb-3 text-sm text-zinc-400">
           Proyectos
         </span>
@@ -113,6 +124,18 @@ async function ClienteFicha({ params, searchParams }: { params: Params; searchPa
 
       {section === 'cobros' ? (
         <CustomerCobros tenantId={active.tenant.id} customerId={customer.id} />
+      ) : section === 'cuenta' ? (
+        <CustomerStatement
+          tenantId={active.tenant.id}
+          customer={customer}
+          companyName={active.tenant.legal_name}
+          todayYmd={todayYmd}
+          period={period}
+          periodo={period.preset}
+          desde={period.from ?? ''}
+          hasta={period.to ?? ''}
+          error={periodError}
+        />
       ) : (
         <Card className="flex flex-col items-center gap-2 px-6 py-12 text-center">
           <p className="text-base font-medium text-zinc-900">Próximamente</p>
