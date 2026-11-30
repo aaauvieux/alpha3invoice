@@ -202,11 +202,15 @@ export async function getTenantBilling(tenantId: string) {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('tenants')
-    .select('default_irpf_rate, entity_type')
+    .select('default_irpf_rate, default_vat_rate, entity_type')
     .eq('id', tenantId)
     .single()
   if (error) throw new Error(`No se pudo cargar la configuración de facturación: ${error.message}`)
-  return { defaultIrpfRate: Number(data.default_irpf_rate), entityType: data.entity_type }
+  return {
+    defaultIrpfRate: Number(data.default_irpf_rate),
+    defaultVatRate: Number(data.default_vat_rate),
+    entityType: data.entity_type,
+  }
 }
 
 export async function getMonthlyIssuedTotal(tenantId: string, todayYmd: string): Promise<number> {

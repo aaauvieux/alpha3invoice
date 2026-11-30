@@ -51,6 +51,8 @@ type InvoiceEditorProps = {
   surchargeRates: RateOption[]
   serverTotals: ServerTotals | null
   initialSurcharge: boolean
+  // IVA por defecto del tenant: se usa en las líneas nuevas si existe entre los tipos activos.
+  defaultVatRate: number
 }
 
 let keySeed = 0
@@ -121,7 +123,8 @@ function previewInputs(lines: EditorLine[]): { inputs: LineInput[]; invalid: num
 
 export function InvoiceEditor(props: InvoiceEditorProps) {
   const router = useRouter()
-  const vatDefault = props.vatRates[0] ? decimalText(props.vatRates[0].rate) : '21'
+  const vatFallback = props.vatRates.find((rate) => rate.rate === props.defaultVatRate) ?? props.vatRates[0]
+  const vatDefault = vatFallback ? decimalText(vatFallback.rate) : '21'
 
   const [documentId, setDocumentId] = useState<string | null>(props.documentId)
   const [header, setHeader] = useState<EditorHeader>(props.header)

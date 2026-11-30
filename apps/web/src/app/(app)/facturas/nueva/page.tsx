@@ -59,6 +59,7 @@ async function NuevaFactura() {
           surchargeRates={surchargeRates.map((rate) => ({ id: rate.id, label: rate.label, rate: Number(rate.rate) }))}
           serverTotals={null}
           initialSurcharge={false}
+          defaultVatRate={billing.defaultVatRate}
         />
       </div>
     </div>

@@ -233,6 +233,62 @@ export type Database = {
           },
         ]
       }
+      document_templates: {
+        Row: {
+          accent_color: string | null
+          background_path: string | null
+          created_at: string
+          doc_type: string
+          footer_text: string | null
+          id: string
+          margin_bottom_mm: number
+          margin_left_mm: number
+          margin_right_mm: number
+          margin_top_mm: number
+          show_logo: boolean
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          accent_color?: string | null
+          background_path?: string | null
+          created_at?: string
+          doc_type: string
+          footer_text?: string | null
+          id?: string
+          margin_bottom_mm?: number
+          margin_left_mm?: number
+          margin_right_mm?: number
+          margin_top_mm?: number
+          show_logo?: boolean
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          accent_color?: string | null
+          background_path?: string | null
+          created_at?: string
+          doc_type?: string
+          footer_text?: string | null
+          id?: string
+          margin_bottom_mm?: number
+          margin_left_mm?: number
+          margin_right_mm?: number
+          margin_top_mm?: number
+          show_logo?: boolean
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_templates_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       documents: {
         Row: {
           created_at: string
@@ -1212,6 +1268,7 @@ export type Database = {
           created_by: string | null
           currency: string
           default_irpf_rate: number
+          default_vat_rate: number
           delivery_note_valued: boolean
           document_footer: string | null
           email: string | null
@@ -1239,6 +1296,7 @@ export type Database = {
           created_by?: string | null
           currency?: string
           default_irpf_rate?: number
+          default_vat_rate?: number
           delivery_note_valued?: boolean
           document_footer?: string | null
           email?: string | null
@@ -1266,6 +1324,7 @@ export type Database = {
           created_by?: string | null
           currency?: string
           default_irpf_rate?: number
+          default_vat_rate?: number
           delivery_note_valued?: boolean
           document_footer?: string | null
           email?: string | null

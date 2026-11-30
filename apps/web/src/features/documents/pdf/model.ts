@@ -1,4 +1,6 @@
 import { formatDateOnly } from '../../../lib/dates'
+import { mmToPt } from '../../branding/geometry'
+import { DEFAULT_MARGINS_MM, type ResolvedTemplate } from '../../branding/template'
 
 // Modelo de vista de la factura en PDF. Función pura: formatea todo lo que se imprime.
 // El componente de React-PDF sólo dibuja este modelo.
@@ -103,6 +105,8 @@ export type InvoicePdfModel = {
   footer: string | null
   brandColor: string
   hasLogo: boolean
+  // Márgenes de página en puntos PDF.
+  marginsPt: { top: number; bottom: number; left: number; right: number }
 }
 
 const DEFAULT_BRAND = '#1f2937'
@@ -152,7 +156,8 @@ export function buildInvoicePdfModel(
   lines: PdfLineInput[],
   breakdown: PdfBreakdownInput[],
   tenant: PdfTenantInput,
-  options: { hasLogo?: boolean } = {}
+  // template: plantilla resuelta del tenant (acento, pie, márgenes). Sin ella se usan los datos del tenant.
+  options: { hasLogo?: boolean; template?: ResolvedTemplate } = {}
 ): InvoicePdfModel {
   const isDraft = document.status === 'draft'
   const isSimplified = document.invoice_type === 'F2'
@@ -231,8 +236,18 @@ export function buildInvoicePdfModel(
       total: money(Number(document.total)),
     },
     notes: nonEmpty(document.notes),
-    footer: nonEmpty(tenant.document_footer),
-    brandColor: tenant.brand_color && HEX.test(tenant.brand_color) ? tenant.brand_color : DEFAULT_BRAND,
+    footer: options.template ? options.template.footerText : nonEmpty(tenant.document_footer),
+    brandColor: options.template
+      ? options.template.accentColor
+      : tenant.brand_color && HEX.test(tenant.brand_color)
+        ? tenant.brand_color
+        : DEFAULT_BRAND,
     hasLogo: options.hasLogo === true,
+    marginsPt: options.template?.marginsPt ?? {
+      top: mmToPt(DEFAULT_MARGINS_MM.top),
+      bottom: mmToPt(DEFAULT_MARGINS_MM.bottom),
+      left: mmToPt(DEFAULT_MARGINS_MM.left),
+      right: mmToPt(DEFAULT_MARGINS_MM.right),
+    },
   }
 }

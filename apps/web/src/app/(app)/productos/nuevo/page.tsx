@@ -5,6 +5,7 @@ import { connection } from 'next/server'
 import { ChevronLeft } from 'lucide-react'
 import { ProductForm } from '@/features/products/components/product-form'
 import { PRODUCT_CREATE_DEFAULTS } from '@/features/products/form-defaults'
+import { getTenantDefaultVatRate } from '@/features/branding/queries'
 import { listCategoriesForSelect, listSuppliersForSelect, listVatRates } from '@/features/products/queries'
 import { getActiveTenant } from '@/lib/tenant'
 
@@ -24,11 +25,17 @@ async function NuevoProducto() {
   if (!active) redirect('/')
   const tenantId = active.tenant.id
 
-  const [categories, suppliers, vatRates] = await Promise.all([
+  const [categories, suppliers, vatRates, defaultVatRate] = await Promise.all([
     listCategoriesForSelect(tenantId),
     listSuppliersForSelect(tenantId),
     listVatRates(),
+    getTenantDefaultVatRate(tenantId),
   ])
+  // IVA por defecto de la empresa, si sigue siendo un tipo disponible; si no, el de producto por defecto.
+  const vatAvailable = vatRates.some((rate) => Number(rate.rate) === defaultVatRate)
+  const defaults = vatAvailable
+    ? { ...PRODUCT_CREATE_DEFAULTS, vat_rate: String(defaultVatRate) }
+    : PRODUCT_CREATE_DEFAULTS
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -42,7 +49,7 @@ async function NuevoProducto() {
       <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
         <ProductForm
           mode="create"
-          defaults={PRODUCT_CREATE_DEFAULTS}
+          defaults={defaults}
           categories={categories}
           suppliers={suppliers}
           vatRates={vatRates}

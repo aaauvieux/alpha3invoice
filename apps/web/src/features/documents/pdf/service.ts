@@ -1,9 +1,14 @@
 import 'server-only'
 import { createClient } from '@/lib/supabase/server'
+import { resolveTenantTemplate } from '../../branding/queries'
+import type { ResolvedTemplate } from '../../branding/template'
 import { getInvoice, getInvoiceBreakdown, getInvoiceLines } from '../queries'
-import { DOCUMENTS_BUCKET, loadLogo } from './logo'
-import { buildInvoicePdfModel, type PdfTenantInput } from './model'
-import { renderInvoicePdf } from './render'
+import { DOCUMENTS_BUCKET, loadBackgroundImage, loadBackgroundOrWarn, loadLogo } from './logo'
+import { buildInvoicePdfModel, type InvoicePdfModel, type PdfTenantInput } from './model'
+import { renderInvoicePdf, type InvoiceRenderAssets } from './render'
+import { SAMPLE_BREAKDOWN, SAMPLE_LINES, sampleDocument } from './preview-sample'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from '@/lib/supabase/database.types'
 
 export const SIGNED_URL_SECONDS = 60
 
@@ -13,7 +18,9 @@ export function invoicePdfPath(tenantId: string, issueYear: number, fullNumber: 
   return `${tenantId}/invoices/${issueYear}/${safeNumber}.pdf`
 }
 
-async function loadTenant(tenantId: string): Promise<PdfTenantInput & { logo_path: string | null }> {
+type TenantRecord = PdfTenantInput & { logo_path: string | null }
+
+async function loadTenant(tenantId: string): Promise<TenantRecord> {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('tenants')
@@ -24,28 +31,39 @@ async function loadTenant(tenantId: string): Promise<PdfTenantInput & { logo_pat
   return data
 }
 
-// Carga todo lo necesario para el PDF de una factura del tenant. null si no existe o no hay acceso.
-async function loadSource(tenantId: string, id: string) {
-  const doc = await getInvoice(tenantId, id)
-  if (!doc) return null
-  const [lines, breakdown, tenant] = await Promise.all([
-    getInvoiceLines(id),
-    getInvoiceBreakdown(id),
-    loadTenant(tenantId),
+// Logo y fondo según la plantilla. Ambos son opcionales: si el fondo falla, el PDF sale sin fondo
+// y queda un aviso en el servidor (sin URL ni datos personales).
+async function loadAssets(
+  supabase: SupabaseClient<Database, 'app'>,
+  template: ResolvedTemplate,
+  tenant: TenantRecord
+): Promise<InvoiceRenderAssets> {
+  const [logo, background] = await Promise.all([
+    template.showLogo ? loadLogo(supabase, tenant.logo_path) : Promise.resolve(null),
+    template.backgroundPath
+      ? loadBackgroundOrWarn(template.backgroundPath, (path) => loadBackgroundImage(supabase, path))
+      : Promise.resolve(null),
   ])
-  return { doc, lines, breakdown, tenant }
+  return { logo, background }
 }
 
 // Genera el PDF en memoria. Los borradores no se almacenan: siempre se generan al vuelo.
 export async function renderInvoicePdfFor(tenantId: string, id: string, options: { draftWatermark?: boolean } = {}) {
-  const source = await loadSource(tenantId, id)
-  if (!source) return null
+  const doc = await getInvoice(tenantId, id)
+  if (!doc) return null
+
+  const [lines, breakdown, tenant, template] = await Promise.all([
+    getInvoiceLines(id),
+    getInvoiceBreakdown(id),
+    loadTenant(tenantId),
+    resolveTenantTemplate(tenantId, 'invoice'),
+  ])
 
   const supabase = await createClient()
-  const logo = await loadLogo(supabase, source.tenant.logo_path)
+  const assets = await loadAssets(supabase, template, tenant)
   const model = buildInvoicePdfModel(
-    { ...source.doc, status: options.draftWatermark ? 'draft' : source.doc.status },
-    source.lines.map((line) => ({
+    { ...doc, status: options.draftWatermark ? 'draft' : doc.status },
+    lines.map((line) => ({
       description: line.description,
       quantity: Number(line.quantity),
       unit_price: Number(line.unit_price),
@@ -54,17 +72,32 @@ export async function renderInvoicePdfFor(tenantId: string, id: string, options:
       surcharge_rate: Number(line.surcharge_rate),
       line_base: line.line_base === null ? null : Number(line.line_base),
     })),
-    source.breakdown.map((row) => ({
+    breakdown.map((row) => ({
       vat_rate: Number(row.vat_rate),
       surcharge_rate: Number(row.surcharge_rate),
       base: Number(row.base),
       vat_amount: Number(row.vat_amount),
       surcharge_amount: Number(row.surcharge_amount),
     })),
-    source.tenant,
-    { hasLogo: logo !== null }
+    tenant,
+    { hasLogo: assets.logo !== null, template }
   )
-  return renderInvoicePdf(model, logo)
+  return renderInvoicePdf(model, assets)
+}
+
+// Vista previa de una plantilla con datos ficticios. Usa el fondo guardado, no el sin guardar.
+export async function renderTemplatePreview(tenantId: string, template: ResolvedTemplate, todayYmd: string): Promise<Buffer> {
+  const tenant = await loadTenant(tenantId)
+  const supabase = await createClient()
+  const assets = await loadAssets(supabase, template, tenant)
+  const model: InvoicePdfModel = buildInvoicePdfModel(
+    sampleDocument(todayYmd),
+    SAMPLE_LINES,
+    SAMPLE_BREAKDOWN,
+    tenant,
+    { hasLogo: assets.logo !== null, template }
+  )
+  return renderInvoicePdf(model, assets)
 }
 
 // Asegura el PDF de una factura emitida en Storage y devuelve su ruta.

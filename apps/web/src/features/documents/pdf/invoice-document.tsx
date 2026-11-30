@@ -1,14 +1,15 @@
-import { Document, Image, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
-import type { ImageFormat } from './image-format'
+import { Image, StyleSheet, Text, View } from '@react-pdf/renderer'
+import { DocumentFrame, type ImageAsset } from './document-frame'
 import type { InvoicePdfModel } from './model'
 
-export type LogoAsset = { data: Buffer; format: ImageFormat }
+export type { ImageAsset }
+// Alias histórico: el logo es una imagen más.
+export type LogoAsset = ImageAsset
 
 const GREY = '#52525b'
 const LIGHT = '#e4e4e7'
 
 const styles = StyleSheet.create({
-  page: { padding: 36, paddingBottom: 56, fontFamily: 'Helvetica', fontSize: 9, color: '#18181b' },
   header: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 22 },
   issuer: { width: '55%' },
   logo: { width: 120, height: 42, objectFit: 'contain', marginBottom: 6 },
@@ -40,149 +41,129 @@ const styles = StyleSheet.create({
   grandRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6, borderTopWidth: 1, marginTop: 4 },
   grandText: { fontSize: 12, fontFamily: 'Helvetica-Bold' },
   notes: { marginTop: 16 },
-  footer: {
-    position: 'absolute',
-    bottom: 22,
-    left: 36,
-    right: 36,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    fontSize: 7.5,
-    color: GREY,
-  },
-  watermark: {
-    position: 'absolute',
-    top: 330,
-    left: -40,
-    width: 620,
-    textAlign: 'center',
-    fontSize: 40,
-    fontFamily: 'Helvetica-Bold',
-    color: '#d4d4d8',
-    transform: 'rotate(-35deg)',
-  },
 })
 
-export function InvoiceDocument({ model, logo }: { model: InvoicePdfModel; logo: LogoAsset | null }) {
+export function InvoiceDocument({
+  model,
+  logo,
+  background = null,
+}: {
+  model: InvoicePdfModel
+  logo: ImageAsset | null
+  background?: ImageAsset | null
+}) {
   const brand = { backgroundColor: model.brandColor }
   const brandText = { color: model.brandColor }
 
   return (
-    <Document title={`${model.title} ${model.numberLabel}`} author={model.issuer.name} subject={model.title}>
-      <Page size="A4" style={styles.page}>
-        {model.isDraft ? (
-          <Text style={styles.watermark} fixed>
-            BORRADOR — SIN VALIDEZ FISCAL
-          </Text>
-        ) : null}
-
-        <View style={styles.header}>
-          <View style={styles.issuer}>
-            {logo ? (
-              // react-pdf Image no admite alt; el nombre del emisor se imprime justo debajo.
-              // eslint-disable-next-line jsx-a11y/alt-text
-              <Image src={{ data: logo.data, format: logo.format }} style={styles.logo} />
-            ) : null}
-            <Text style={styles.issuerName}>{model.issuer.name}</Text>
-            <Text>NIF {model.issuer.nif}</Text>
-            {model.issuer.addressLines.map((line) => (
-              <Text key={line} style={styles.muted}>{line}</Text>
-            ))}
-            {model.issuer.contact ? <Text style={styles.muted}>{model.issuer.contact}</Text> : null}
-          </View>
-
-          <View style={styles.headRight}>
-            <View style={styles.titleBlock}>
-              <Text style={[styles.title, brandText]}>{model.title}</Text>
-              {model.series ? <MetaRow label="Serie" value={model.series} /> : null}
-              <MetaRow label="Número" value={model.numberLabel} />
-              <MetaRow label="Expedición" value={model.issueDate ?? '—'} />
-              {model.operationDate ? <MetaRow label="Operación" value={model.operationDate} /> : null}
-              {model.dueDate ? <MetaRow label="Vencimiento" value={model.dueDate} /> : null}
-            </View>
-            {/* Espacio reservado para el código QR de VERI*FACTU (fase 6c). */}
-            <View style={styles.qrSpace} />
-          </View>
+    <DocumentFrame
+      title={`${model.title} ${model.numberLabel}`}
+      author={model.issuer.name}
+      subject={model.title}
+      margins={model.marginsPt}
+      background={background}
+      watermark={model.isDraft ? 'BORRADOR — SIN VALIDEZ FISCAL' : null}
+      footerText={model.footer}
+    >
+      <View style={styles.header}>
+        <View style={styles.issuer}>
+          {logo ? (
+            // react-pdf Image no admite alt; el nombre del emisor se imprime justo debajo.
+            // eslint-disable-next-line jsx-a11y/alt-text
+            <Image src={{ data: logo.data, format: logo.format }} style={styles.logo} />
+          ) : null}
+          <Text style={styles.issuerName}>{model.issuer.name}</Text>
+          <Text>NIF {model.issuer.nif}</Text>
+          {model.issuer.addressLines.map((line) => (
+            <Text key={line} style={styles.muted}>{line}</Text>
+          ))}
+          {model.issuer.contact ? <Text style={styles.muted}>{model.issuer.contact}</Text> : null}
         </View>
 
-        {model.recipient ? (
-          <View style={styles.box}>
-            <Text style={styles.sectionLabel}>Destinatario</Text>
-            <Text style={{ fontFamily: 'Helvetica-Bold' }}>{model.recipient.name}</Text>
-            {model.recipient.nif ? <Text>NIF {model.recipient.nif}</Text> : null}
-            {model.recipient.addressLines.map((line) => (
-              <Text key={line} style={styles.muted}>{line}</Text>
-            ))}
+        <View style={styles.headRight}>
+          <View style={styles.titleBlock}>
+            <Text style={[styles.title, brandText]}>{model.title}</Text>
+            {model.series ? <MetaRow label="Serie" value={model.series} /> : null}
+            <MetaRow label="Número" value={model.numberLabel} />
+            <MetaRow label="Expedición" value={model.issueDate ?? '—'} />
+            {model.operationDate ? <MetaRow label="Operación" value={model.operationDate} /> : null}
+            {model.dueDate ? <MetaRow label="Vencimiento" value={model.dueDate} /> : null}
           </View>
-        ) : null}
-
-        <View style={[styles.tableHead, brand]}>
-          <Text style={styles.cDesc}>Descripción</Text>
-          <Text style={styles.cQty}>Cant.</Text>
-          <Text style={styles.cPrice}>Precio</Text>
-          <Text style={styles.cDisc}>Dto.</Text>
-          <Text style={styles.cVat}>IVA</Text>
-          <Text style={styles.cAmount}>Importe</Text>
+          {/* Espacio reservado para el código QR de VERI*FACTU (fase 6c). */}
+          <View style={styles.qrSpace} />
         </View>
-        {model.lines.map((line, index) => (
-          <View key={`${index}-${line.description}`} style={styles.row} wrap={false}>
-            <Text style={styles.cDesc}>{line.description}</Text>
-            <Text style={styles.cQty}>{line.quantity}</Text>
-            <Text style={styles.cPrice}>{line.unitPrice}</Text>
-            <Text style={styles.cDisc}>{line.discount}</Text>
-            <Text style={styles.cVat}>{line.vatRate}</Text>
-            <Text style={styles.cAmount}>{line.amount}</Text>
-          </View>
-        ))}
+      </View>
 
-        <View style={{ marginTop: 14 }} wrap={false}>
-          <Text style={styles.sectionLabel}>Desglose de impuestos</Text>
-          <View style={[styles.row, { borderBottomWidth: 0.5 }]}>
-            <Text style={styles.bdBase}>Base imponible</Text>
-            <Text style={styles.bdRate}>Tipo IVA</Text>
-            <Text style={styles.bdVat}>Cuota IVA</Text>
-            <Text style={styles.bdSurRate}>Recargo</Text>
-            <Text style={styles.bdSur}>Cuota recargo</Text>
-          </View>
-          {model.breakdown.map((row, index) => (
-            <View key={index} style={styles.row}>
-              <Text style={styles.bdBase}>{row.base}</Text>
-              <Text style={styles.bdRate}>{row.vatRate}</Text>
-              <Text style={styles.bdVat}>{row.vatAmount}</Text>
-              <Text style={styles.bdSurRate}>{row.surcharge?.rate ?? '—'}</Text>
-              <Text style={styles.bdSur}>{row.surcharge?.amount ?? '—'}</Text>
-            </View>
+      {model.recipient ? (
+        <View style={styles.box}>
+          <Text style={styles.sectionLabel}>Destinatario</Text>
+          <Text style={{ fontFamily: 'Helvetica-Bold' }}>{model.recipient.name}</Text>
+          {model.recipient.nif ? <Text>NIF {model.recipient.nif}</Text> : null}
+          {model.recipient.addressLines.map((line) => (
+            <Text key={line} style={styles.muted}>{line}</Text>
           ))}
         </View>
+      ) : null}
 
-        <View style={styles.totals} wrap={false}>
-          <TotalLine label="Base imponible" value={model.totals.taxBase} />
-          <TotalLine label="IVA" value={model.totals.vatTotal} />
-          {model.totals.surchargeTotal ? <TotalLine label="Recargo de equivalencia" value={model.totals.surchargeTotal} /> : null}
-          {model.totals.irpf ? (
-            <TotalLine label={`Retención IRPF (${model.totals.irpf.rate})`} value={`−${model.totals.irpf.amount}`} />
-          ) : null}
-          <View style={[styles.grandRow, { borderTopColor: model.brandColor }]}>
-            <Text style={[styles.grandText, brandText]}>TOTAL FACTURA</Text>
-            <Text style={[styles.grandText, brandText]}>{model.totals.total}</Text>
-          </View>
+      <View style={[styles.tableHead, brand]}>
+        <Text style={styles.cDesc}>Descripción</Text>
+        <Text style={styles.cQty}>Cant.</Text>
+        <Text style={styles.cPrice}>Precio</Text>
+        <Text style={styles.cDisc}>Dto.</Text>
+        <Text style={styles.cVat}>IVA</Text>
+        <Text style={styles.cAmount}>Importe</Text>
+      </View>
+      {model.lines.map((line, index) => (
+        <View key={`${index}-${line.description}`} style={styles.row} wrap={false}>
+          <Text style={styles.cDesc}>{line.description}</Text>
+          <Text style={styles.cQty}>{line.quantity}</Text>
+          <Text style={styles.cPrice}>{line.unitPrice}</Text>
+          <Text style={styles.cDisc}>{line.discount}</Text>
+          <Text style={styles.cVat}>{line.vatRate}</Text>
+          <Text style={styles.cAmount}>{line.amount}</Text>
         </View>
+      ))}
 
-        {model.notes ? (
-          <View style={styles.notes} wrap={false}>
-            <Text style={styles.sectionLabel}>Observaciones</Text>
-            <Text>{model.notes}</Text>
+      <View style={{ marginTop: 14 }} wrap={false}>
+        <Text style={styles.sectionLabel}>Desglose de impuestos</Text>
+        <View style={[styles.row, { borderBottomWidth: 0.5 }]}>
+          <Text style={styles.bdBase}>Base imponible</Text>
+          <Text style={styles.bdRate}>Tipo IVA</Text>
+          <Text style={styles.bdVat}>Cuota IVA</Text>
+          <Text style={styles.bdSurRate}>Recargo</Text>
+          <Text style={styles.bdSur}>Cuota recargo</Text>
+        </View>
+        {model.breakdown.map((row, index) => (
+          <View key={index} style={styles.row}>
+            <Text style={styles.bdBase}>{row.base}</Text>
+            <Text style={styles.bdRate}>{row.vatRate}</Text>
+            <Text style={styles.bdVat}>{row.vatAmount}</Text>
+            <Text style={styles.bdSurRate}>{row.surcharge?.rate ?? '—'}</Text>
+            <Text style={styles.bdSur}>{row.surcharge?.amount ?? '—'}</Text>
           </View>
+        ))}
+      </View>
+
+      <View style={styles.totals} wrap={false}>
+        <TotalLine label="Base imponible" value={model.totals.taxBase} />
+        <TotalLine label="IVA" value={model.totals.vatTotal} />
+        {model.totals.surchargeTotal ? <TotalLine label="Recargo de equivalencia" value={model.totals.surchargeTotal} /> : null}
+        {model.totals.irpf ? (
+          <TotalLine label={`Retención IRPF (${model.totals.irpf.rate})`} value={`−${model.totals.irpf.amount}`} />
         ) : null}
-
-        <View style={styles.footer} fixed>
-          <Text style={{ width: '75%' }}>{model.footer ?? ''}</Text>
-          <Text
-            render={({ pageNumber, totalPages }) => `Página ${pageNumber} de ${totalPages}`}
-          />
+        <View style={[styles.grandRow, { borderTopColor: model.brandColor }]}>
+          <Text style={[styles.grandText, brandText]}>TOTAL FACTURA</Text>
+          <Text style={[styles.grandText, brandText]}>{model.totals.total}</Text>
         </View>
-      </Page>
-    </Document>
+      </View>
+
+      {model.notes ? (
+        <View style={styles.notes} wrap={false}>
+          <Text style={styles.sectionLabel}>Observaciones</Text>
+          <Text>{model.notes}</Text>
+        </View>
+      ) : null}
+    </DocumentFrame>
   )
 }
 

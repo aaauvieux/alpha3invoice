@@ -87,6 +87,7 @@ async function FacturaDetail({ params, searchParams }: { params: Params; searchP
             surchargeRates={surchargeRates.map((rate) => ({ id: rate.id, label: rate.label, rate: Number(rate.rate) }))}
             serverTotals={editor.serverTotals}
             initialSurcharge={editor.initialSurcharge}
+            defaultVatRate={billing.defaultVatRate}
           />
         </div>
       </div>
