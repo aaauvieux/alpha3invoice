@@ -17,7 +17,7 @@ import {
   ESTADOS_FACTURA,
   PAGE_SIZE,
   listCustomerOptions,
-  listInvoices,
+  listDocuments,
   parseDateParam,
   parseEstadoFactura,
   parsePage,
@@ -40,7 +40,7 @@ type SearchParams = Promise<{
   hasta?: string
   cliente?: string
   page?: string
-  eliminada?: string
+  vista?: string
 }>
 
 export default function FacturasPage({ searchParams }: { searchParams: SearchParams }) {
@@ -57,9 +57,21 @@ const ESTADO_LABELS: Record<EstadoFactura, string> = {
   todas: 'Todas',
 }
 
+// Vistas del listado: facturas (por defecto), rectificativas o ambas.
+const VISTAS = [
+  { value: 'facturas', label: 'Facturas', docTypes: ['invoice'] },
+  { value: 'rectificativas', label: 'Rectificativas', docTypes: ['credit_note'] },
+  { value: 'todas', label: 'Todas', docTypes: ['invoice', 'credit_note'] },
+] as const
+
+function vistaOf(raw: string | undefined): (typeof VISTAS)[number] {
+  return VISTAS.find((v) => v.value === raw) ?? VISTAS[0]
+}
+
 // Construye una URL del listado conservando los filtros actuales.
 function listHref(current: InvoiceFilters, overrides: { page?: number; estado?: EstadoFactura } = {}) {
   const params = new URLSearchParams()
+  if (current.vista && current.vista !== 'facturas') params.set('vista', current.vista)
   if (current.q) params.set('q', current.q)
   const estado = overrides.estado ?? current.estado
   if (estado !== 'todas') params.set('estado', estado)
@@ -71,6 +83,11 @@ function listHref(current: InvoiceFilters, overrides: { page?: number; estado?: 
   return query ? `/facturas?${query}` : '/facturas'
 }
 
+// Importes negativos (rectificativas) en rojo; el signo ya viene en el número formateado.
+function amountClass(value: number): string {
+  return value < 0 ? 'text-destructive' : ''
+}
+
 async function FacturasList({ searchParams }: { searchParams: SearchParams }) {
   await connection()
   const raw = await searchParams
@@ -78,6 +95,7 @@ async function FacturasList({ searchParams }: { searchParams: SearchParams }) {
   if (!active) redirect('/')
   const tenantId = active.tenant.id
 
+  const vista = vistaOf(raw.vista)
   const filters: InvoiceFilters = {
     q: sanitizeSearch(raw.q),
     estado: parseEstadoFactura(raw.estado),
@@ -85,11 +103,12 @@ async function FacturasList({ searchParams }: { searchParams: SearchParams }) {
     hasta: parseDateParam(raw.hasta),
     cliente: parseUuidParam(raw.cliente),
     page: parsePage(raw.page),
+    vista: vista.value,
   }
 
   const [{ items, total, balances }, sums, customers] = await Promise.all([
-    listInvoices(tenantId, filters),
-    sumInvoices(tenantId, filters),
+    listDocuments(tenantId, { docTypes: vista.docTypes, filters }),
+    sumInvoices(tenantId, filters, vista.docTypes),
     listCustomerOptions(tenantId),
   ])
 
@@ -119,6 +138,24 @@ async function FacturasList({ searchParams }: { searchParams: SearchParams }) {
       />
 
       <div className="space-y-3">
+        <nav aria-label="Vista del listado" className="flex gap-1 border-b border-border">
+          {VISTAS.map((item) => {
+            const selected = item.value === vista.value
+            return (
+              <Link
+                key={item.value}
+                href={listHref({ ...filters, vista: item.value, page: 1 }, { page: 1 })}
+                aria-current={selected ? 'page' : undefined}
+                className={`-mb-px border-b-2 px-3.5 py-2 text-sm transition-colors ${
+                  selected ? 'border-brand font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                {item.label}
+              </Link>
+            )
+          })}
+        </nav>
+
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <SearchInput
             initialQuery={filters.q}
@@ -212,6 +249,9 @@ async function FacturasList({ searchParams }: { searchParams: SearchParams }) {
                           {invoice.full_number ?? 'Borrador'}
                         </Link>
                         {invoice.legacy_table ? <span className="ml-2 align-middle"><LegacyBadge /></span> : null}
+                        {invoice.doc_type === 'credit_note' ? (
+                          <Badge variant="outline" className="ml-2 align-middle font-medium">Rectificativa</Badge>
+                        ) : null}
                         {invoice.invoice_type === 'F2' ? (
                           <Badge variant="outline" className="ml-2 align-middle font-medium">
                             Simplificada
@@ -222,9 +262,9 @@ async function FacturasList({ searchParams }: { searchParams: SearchParams }) {
                       <TableCell className={customerName ? 'max-w-56 truncate' : 'max-w-56 truncate italic text-muted-foreground'}>
                         {customerLabel(customerName)}
                       </TableCell>
-                      <TableCell className="num text-right">{formatCurrency(Number(invoice.tax_base))}</TableCell>
-                      <TableCell className="num text-right">{formatCurrency(Number(invoice.vat_total))}</TableCell>
-                      <TableCell className="num text-right font-medium">{formatCurrency(Number(invoice.total))}</TableCell>
+                      <TableCell className={`num text-right ${amountClass(Number(invoice.tax_base))}`}>{formatCurrency(Number(invoice.tax_base))}</TableCell>
+                      <TableCell className={`num text-right ${amountClass(Number(invoice.vat_total))}`}>{formatCurrency(Number(invoice.vat_total))}</TableCell>
+                      <TableCell className={`num text-right font-medium ${amountClass(Number(invoice.total))}`}>{formatCurrency(Number(invoice.total))}</TableCell>
                       <TableCell className="num text-right">
                         {invoice.status === 'draft' || pending === undefined ? '—' : formatCurrency(pending)}
                       </TableCell>

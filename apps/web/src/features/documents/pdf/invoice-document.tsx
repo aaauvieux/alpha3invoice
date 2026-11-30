@@ -87,7 +87,7 @@ export function InvoiceDocument({
             <MetaRow label="Número" value={model.numberLabel} />
             <MetaRow label="Expedición" value={model.issueDate ?? '—'} />
             {model.operationDate ? <MetaRow label="Operación" value={model.operationDate} /> : null}
-            {model.dueDate ? <MetaRow label="Vencimiento" value={model.dueDate} /> : null}
+            {model.dueDate ? <MetaRow label={model.dueLabel} value={model.dueDate} /> : null}
           </View>
           {/* Espacio reservado para el código QR de VERI*FACTU (fase 6c). */}
           <View style={styles.qrSpace} />
@@ -105,25 +105,50 @@ export function InvoiceDocument({
         </View>
       ) : null}
 
+      {model.rectification ? (
+        <View style={[styles.box, { borderColor: model.brandColor }]} wrap={false}>
+          <Text style={styles.sectionLabel}>Rectificación</Text>
+          {model.rectification.map((text) => (
+            <Text key={text}>{text}</Text>
+          ))}
+        </View>
+      ) : null}
+
       <View style={[styles.tableHead, brand]}>
         <Text style={styles.cDesc}>Descripción</Text>
         <Text style={styles.cQty}>Cant.</Text>
-        <Text style={styles.cPrice}>Precio</Text>
-        <Text style={styles.cDisc}>Dto.</Text>
-        <Text style={styles.cVat}>IVA</Text>
-        <Text style={styles.cAmount}>Importe</Text>
+        {model.valued ? (
+          <>
+            <Text style={styles.cPrice}>Precio</Text>
+            <Text style={styles.cDisc}>Dto.</Text>
+            <Text style={styles.cVat}>IVA</Text>
+            <Text style={styles.cAmount}>Importe</Text>
+          </>
+        ) : null}
       </View>
-      {model.lines.map((line, index) => (
-        <View key={`${index}-${line.description}`} style={styles.row} wrap={false}>
-          <Text style={styles.cDesc}>{line.description}</Text>
-          <Text style={styles.cQty}>{line.quantity}</Text>
-          <Text style={styles.cPrice}>{line.unitPrice}</Text>
-          <Text style={styles.cDisc}>{line.discount}</Text>
-          <Text style={styles.cVat}>{line.vatRate}</Text>
-          <Text style={styles.cAmount}>{line.amount}</Text>
-        </View>
-      ))}
+      {model.lines.map((line, index) =>
+        line.heading ? (
+          <View key={`${index}-${line.description}`} style={[styles.row, { backgroundColor: '#f4f4f5' }]} wrap={false}>
+            <Text style={[styles.cDesc, { width: '100%', fontFamily: 'Helvetica-Bold' }]}>{line.description}</Text>
+          </View>
+        ) : (
+          <View key={`${index}-${line.description}`} style={styles.row} wrap={false}>
+            <Text style={styles.cDesc}>{line.description}</Text>
+            <Text style={styles.cQty}>{line.quantity}</Text>
+            {model.valued ? (
+              <>
+                <Text style={styles.cPrice}>{line.unitPrice}</Text>
+                <Text style={styles.cDisc}>{line.discount}</Text>
+                <Text style={styles.cVat}>{line.vatRate}</Text>
+                <Text style={styles.cAmount}>{line.amount}</Text>
+              </>
+            ) : null}
+          </View>
+        )
+      )}
 
+      {model.valued ? (
+      <>
       <View style={{ marginTop: 14 }} wrap={false}>
         <Text style={styles.sectionLabel}>Desglose de impuestos</Text>
         <View style={[styles.row, { borderBottomWidth: 0.5 }]}>
@@ -152,7 +177,7 @@ export function InvoiceDocument({
           <TotalLine label={`Retención IRPF (${model.totals.irpf.rate})`} value={`−${model.totals.irpf.amount}`} />
         ) : null}
         <View style={[styles.grandRow, { borderTopColor: model.brandColor }]}>
-          <Text style={[styles.grandText, brandText]}>TOTAL FACTURA</Text>
+          <Text style={[styles.grandText, brandText]}>{grandLabel(model.kind)}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
             {model.totals.vatIncludedNote ? (
               <Text style={{ fontSize: 8, color: GREY, marginRight: 6 }}>{model.totals.vatIncludedNote}</Text>
@@ -161,6 +186,8 @@ export function InvoiceDocument({
           </View>
         </View>
       </View>
+      </>
+      ) : null}
 
       {model.notes ? (
         <View style={styles.notes} wrap={false}>
@@ -170,6 +197,12 @@ export function InvoiceDocument({
       ) : null}
     </DocumentFrame>
   )
+}
+
+function grandLabel(kind: InvoicePdfModel['kind']): string {
+  if (kind === 'quote') return 'TOTAL PRESUPUESTO'
+  if (kind === 'credit_note') return 'TOTAL RECTIFICADO'
+  return 'TOTAL FACTURA'
 }
 
 function MetaRow({ label, value }: { label: string; value: string }) {

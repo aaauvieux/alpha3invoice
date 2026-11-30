@@ -383,3 +383,20 @@ export async function saveSimplifiedLimit(_prev: BrandingState, formData: FormDa
   revalidateBranding()
   return { success: `Límite de factura simplificada: ${value} € (IVA incluido).` }
 }
+
+// Albaranes valorados (con precios e importes) o sin valorar (sólo cantidades y descripciones en el PDF).
+export async function saveDeliveryValued(_prev: BrandingState, formData: FormData): Promise<BrandingState> {
+  const valued = formData.get('delivery_note_valued') === 'on'
+  const access = await requireManager()
+  if ('error' in access) return { error: access.error }
+
+  const supabase = await createClient()
+  const { error } = await supabase.from('tenants').update({ delivery_note_valued: valued }).eq('id', access.tenantId)
+  if (error) {
+    console.error('saveDeliveryValued', error.code)
+    return { error: 'No se pudo guardar. Inténtalo de nuevo.' }
+  }
+
+  revalidateBranding()
+  return { success: valued ? 'Los albaranes se imprimen valorados.' : 'Los albaranes se imprimen sin valorar.' }
+}

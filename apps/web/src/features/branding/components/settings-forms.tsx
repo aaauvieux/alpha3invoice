@@ -3,7 +3,7 @@
 import { useActionState } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { SubmitButton } from '@/components/ui/submit-button'
-import { saveDefaultVatRate, saveSimplifiedLimit, setCreditNoteUsesInvoice } from '../actions'
+import { saveDefaultVatRate, saveDeliveryValued, saveSimplifiedLimit, setCreditNoteUsesInvoice } from '../actions'
 import { inputClass } from '@/components/ui/field'
 import { SIMPLIFIED_LIMITS, LIMIT_ACTIVITY, LIMIT_GENERAL } from '@/features/documents/simplified'
 
@@ -109,6 +109,33 @@ export function SimplifiedLimitForm({ current, canEdit }: { current: number; can
         <>
           <div className="sm:w-56">
             <SubmitButton pendingLabel="Guardando…">Guardar límite</SubmitButton>
+          </div>
+          {state?.error ? <Alert tone="error">{state.error}</Alert> : null}
+          {state?.success ? <Alert tone="success">{state.success}</Alert> : null}
+        </>
+      ) : null}
+    </form>
+  )
+}
+
+// Albarán: valorado o sin valorar en el PDF. Sólo propietario y administrador lo cambian.
+export function DeliveryValuedForm({ current, canEdit }: { current: boolean; canEdit: boolean }) {
+  const [state, formAction] = useActionState(saveDeliveryValued, null)
+  return (
+    <form action={formAction} className="space-y-4">
+      <label className="flex cursor-pointer items-start gap-3 text-sm text-foreground">
+        <input type="checkbox" name="delivery_note_valued" defaultChecked={current} disabled={!canEdit} className="mt-1 size-4 accent-brand" />
+        <span>
+          <span className="block font-medium">Mostrar precios e importes en el albarán</span>
+          <span className="block text-muted-foreground">
+            Si lo desactivas, el PDF sólo muestra cantidades y descripciones. Los albaranes sin valorar no llevan precios, IVA ni totales.
+          </span>
+        </span>
+      </label>
+      {canEdit ? (
+        <>
+          <div className="sm:w-56">
+            <SubmitButton pendingLabel="Guardando…">Guardar</SubmitButton>
           </div>
           {state?.error ? <Alert tone="error">{state.error}</Alert> : null}
           {state?.success ? <Alert tone="success">{state.success}</Alert> : null}

@@ -69,7 +69,7 @@ async function Dashboard() {
     <div className="mx-auto max-w-6xl space-y-6">
       <Hero companyName={active.tenant.legal_name} greeting={greetingFor(now)} monthLabel={monthLabel} />
 
-      <section aria-label="Indicadores clave" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Indicadores clave" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <KpiCard
           label="Facturado este mes"
           value={formatCurrency(data.thisMonth.total)}
@@ -90,6 +90,12 @@ async function Dashboard() {
           trend={countTrend}
         />
         <KpiCard label="Ticket medio" value={formatCurrency(ticket(data.thisMonth))} icon={Receipt} trend={ticketTrend} />
+        <KpiCard
+          label="Presupuestos abiertos"
+          value={formatCurrency(data.openQuotes.total)}
+          icon={FileText}
+          hint={data.openQuotes.count === 1 ? "1 presupuesto pendiente de respuesta" : `${count.format(data.openQuotes.count)} presupuestos pendientes de respuesta`}
+        />
       </section>
 
       <div className="grid gap-4 xl:grid-cols-3">

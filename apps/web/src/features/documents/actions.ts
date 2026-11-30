@@ -10,6 +10,10 @@ import { getInvoiceBreakdown } from './queries'
 import { matchKnownDbMessage } from './db-messages'
 import { ensureStoredInvoicePdf } from './pdf/service'
 import { issueBlockers, ivaIncluidoOf } from './simplified'
+import { isDocKind, KIND_PATH, requiresCustomer, type DocKind } from './kinds'
+import { buildCreditNoteDraft, buildInvoiceFromDeliveryNotes, buildInvoiceFromQuote, deliveryGroupProblem, type NewDraft, type SourceHeader, type SourceLine } from './drafts'
+import { isRectificationCode, validateReason, type RectificationCode } from './rectification'
+import { getConversions } from './queries'
 
 export type DbTotals = {
   taxBase: number
@@ -91,7 +95,7 @@ async function readBackTotals(documentId: string): Promise<DbTotals | null> {
 }
 
 // Escribe la cabecera y reemplaza las líneas. Sólo para borradores.
-async function writeDraft(tenantId: string, draft: ParsedDraft): Promise<SaveResult> {
+async function writeDraft(tenantId: string, draft: ParsedDraft, kind: DocKind): Promise<SaveResult> {
   const supabase = await createClient()
   const header = {
     customer_id: draft.customer_id,
@@ -101,6 +105,8 @@ async function writeDraft(tenantId: string, draft: ParsedDraft): Promise<SaveRes
     discount_pct: draft.discount_pct,
     irpf_rate: draft.irpf_rate,
     notes: draft.notes,
+    rectification_reason: draft.rectification_reason,
+    rectification_type: kind === 'credit_note' ? 'I' : null,
   }
 
   let documentId: string
@@ -109,7 +115,7 @@ async function writeDraft(tenantId: string, draft: ParsedDraft): Promise<SaveRes
   if (draft.id === null) {
     const { data, error } = await supabase
       .from('documents')
-      .insert({ ...header, tenant_id: tenantId, doc_type: 'invoice', status: 'draft' })
+      .insert({ ...header, tenant_id: tenantId, doc_type: kind, status: 'draft' })
       .select('id')
       .single()
     if (error || !data) {
@@ -124,7 +130,7 @@ async function writeDraft(tenantId: string, draft: ParsedDraft): Promise<SaveRes
       .select('id, status, legacy_table')
       .eq('id', draft.id)
       .eq('tenant_id', tenantId)
-      .eq('doc_type', 'invoice')
+      .eq('doc_type', kind)
       .maybeSingle()
     if (readError) return { ok: false, error: GENERIC_SAVE_ERROR }
     if (!current) return { ok: false, error: 'La factura no existe o no tienes acceso.' }
@@ -215,18 +221,30 @@ async function writeDraft(tenantId: string, draft: ParsedDraft): Promise<SaveRes
     surcharge_amount: Number(row.surcharge_amount),
   }))
 
-  revalidatePath('/facturas')
+  revalidatePath(KIND_PATH[kind].list)
   revalidatePath(`/facturas/${documentId}`)
   revalidatePath('/dashboard')
   return { ok: true, id: documentId, isNew, totals, breakdown }
+}
+
+// Tipo de documento del borrador. Por defecto factura (compatibilidad con el editor de facturas).
+function kindOfInput(input: unknown): DocKind {
+  const raw = typeof input === 'object' && input !== null && 'kind' in input ? String((input as { kind: unknown }).kind) : 'invoice'
+  return isDocKind(raw) ? raw : 'invoice'
 }
 
 export async function saveDraft(input: unknown): Promise<SaveResult> {
   const tenantId = await requireTenantId()
   if (!tenantId) return { ok: false, error: 'Sesión no válida. Vuelve a entrar.' }
 
-  const parsed = parseDraft(input)
+  const kind = kindOfInput(input)
+  const parsed = parseDraft(input, kind)
   if (!parsed.ok) return { ok: false, error: 'Revisa los campos marcados.', fieldErrors: parsed.errors }
+
+  // Presupuestos y albaranes siempre llevan cliente.
+  if (requiresCustomer(kind, parsed.data.invoice_type) && !parsed.data.customer_id) {
+    return { ok: false, error: 'Selecciona un cliente.', fieldErrors: { customer_id: ['Selecciona un cliente.'] } }
+  }
 
   // El cliente debe pertenecer al tenant (RLS también lo impone).
   if (parsed.data.customer_id) {
@@ -240,7 +258,7 @@ export async function saveDraft(input: unknown): Promise<SaveResult> {
     if (!data) return { ok: false, error: 'Cliente no válido.' }
   }
 
-  return writeDraft(tenantId, parsed.data)
+  return writeDraft(tenantId, parsed.data, kind)
 }
 
 export async function issueInvoice(input: unknown): Promise<ActionResult> {
@@ -253,29 +271,34 @@ export async function issueInvoice(input: unknown): Promise<ActionResult> {
   const supabase = await createClient()
   const { data: current } = await supabase
     .from('documents')
-    .select('id, status, legacy_table, invoice_type, customer_id')
+    .select('id, status, legacy_table, doc_type, invoice_type, customer_id, rectified_document_id, rectification_reason')
     .eq('id', parsed.data.id)
     .eq('tenant_id', tenantId)
-    .eq('doc_type', 'invoice')
     .maybeSingle()
-  if (!current) return { ok: false, error: 'La factura no existe o no tienes acceso.' }
+  if (!current) return { ok: false, error: 'El documento no existe o no tienes acceso.' }
   if (current.status !== 'draft' || current.legacy_table) {
-    return { ok: false, error: 'Esta factura ya está emitida.' }
+    return { ok: false, error: 'Este documento ya está emitido.' }
   }
+  const kind = kindOfRow(current.doc_type)
 
-  // Comprobaciones previas (la BD vuelve a validar): cliente en F1 y límite de F2 con IVA incluido.
-  const [totals, tenant] = await Promise.all([
-    readBackTotals(parsed.data.id),
-    supabase.from('tenants').select('simplified_invoice_limit').eq('id', tenantId).single(),
-  ])
-  const blocks = issueBlockers({
-    invoiceType: current.invoice_type === 'F2' ? 'F2' : 'F1',
-    customerId: current.customer_id,
-    ivaIncluido: totals ? ivaIncluidoOf(totals) : null,
-    limit: Number(tenant.data?.simplified_invoice_limit ?? 400),
-  })
-  const [firstBlock] = blocks
-  if (firstBlock) return { ok: false, error: firstBlock.message }
+  if (kind === 'invoice') {
+    // Comprobaciones previas (la BD vuelve a validar): cliente en F1 y límite de F2 con IVA incluido.
+    const [totals, tenant] = await Promise.all([
+      readBackTotals(parsed.data.id),
+      supabase.from('tenants').select('simplified_invoice_limit').eq('id', tenantId).single(),
+    ])
+    const blocks = issueBlockers({
+      invoiceType: current.invoice_type === 'F2' ? 'F2' : 'F1',
+      customerId: current.customer_id,
+      ivaIncluido: totals ? ivaIncluidoOf(totals) : null,
+      limit: Number(tenant.data?.simplified_invoice_limit ?? 400),
+    })
+    const [firstBlock] = blocks
+    if (firstBlock) return { ok: false, error: firstBlock.message }
+  } else {
+    const problem = nonInvoiceIssueProblem(kind, current)
+    if (problem) return { ok: false, error: problem }
+  }
 
   const { error } = await supabase.rpc('issue_document', {
     p_document_id: parsed.data.id,
@@ -296,10 +319,10 @@ export async function issueInvoice(input: unknown): Promise<ActionResult> {
     pdfFailed = true
   }
 
-  revalidatePath('/facturas')
-  revalidatePath(`/facturas/${parsed.data.id}`)
+  revalidatePath(KIND_PATH[kind].list)
+  revalidatePath(detailPath(kind, parsed.data.id))
   revalidatePath('/dashboard')
-  redirect(`/facturas/${parsed.data.id}?flash=${pdfFailed ? 'factura-emitida-pdf' : 'factura-emitida'}`)
+  redirect(`${detailPath(kind, parsed.data.id)}?flash=${issuedFlash(kind, pdfFailed)}`)
 }
 
 export async function deleteDraft(id: string): Promise<ActionResult> {
@@ -309,10 +332,9 @@ export async function deleteDraft(id: string): Promise<ActionResult> {
   const supabase = await createClient()
   const { data: current } = await supabase
     .from('documents')
-    .select('id, status, legacy_table')
+    .select('id, status, legacy_table, doc_type')
     .eq('id', id)
     .eq('tenant_id', tenantId)
-    .eq('doc_type', 'invoice')
     .maybeSingle()
   if (!current) return { ok: false, error: 'La factura no existe o no tienes acceso.' }
   if (current.status !== 'draft' || current.legacy_table) {
@@ -325,12 +347,13 @@ export async function deleteDraft(id: string): Promise<ActionResult> {
   const { error } = await supabase.from('documents').delete().eq('id', id).eq('tenant_id', tenantId)
   if (error) return { ok: false, error: friendlyDbError(error.message, 'No se pudo eliminar el borrador.') }
 
-  revalidatePath('/facturas')
+  const kind = kindOfRow(current.doc_type)
+  revalidatePath(KIND_PATH[kind].list)
   revalidatePath('/dashboard')
-  redirect('/facturas?flash=factura-eliminada')
+  redirect(`${KIND_PATH[kind].list.split('?')[0]}?flash=${deletedFlash(kind)}`)
 }
 
-// Crea un borrador copiando cliente, cabecera y líneas (sin fechas ni número).
+// Crea un borrador copiando cliente, cabecera y líneas (sin fechas ni número). Conserva el tipo de documento.
 export async function duplicateInvoice(id: string): Promise<ActionResult> {
   const tenantId = await requireTenantId()
   if (!tenantId) return { ok: false, error: 'Sesión no válida. Vuelve a entrar.' }
@@ -338,10 +361,9 @@ export async function duplicateInvoice(id: string): Promise<ActionResult> {
   const supabase = await createClient()
   const { data: source } = await supabase
     .from('documents')
-    .select('customer_id, invoice_type, discount_pct, irpf_rate, notes')
+    .select('customer_id, doc_type, invoice_type, discount_pct, irpf_rate, notes, project_id, rectified_document_id, rectification_reason, rectification_type')
     .eq('id', id)
     .eq('tenant_id', tenantId)
-    .eq('doc_type', 'invoice')
     .maybeSingle()
   if (!source) return { ok: false, error: 'La factura no existe o no tienes acceso.' }
 
@@ -352,17 +374,22 @@ export async function duplicateInvoice(id: string): Promise<ActionResult> {
     .order('position', { ascending: true })
   if (linesError) return { ok: false, error: 'No se pudieron leer las líneas.' }
 
+  const kind = kindOfRow(source.doc_type)
   const { data: created, error } = await supabase
     .from('documents')
     .insert({
       tenant_id: tenantId,
-      doc_type: 'invoice',
+      doc_type: source.doc_type,
       status: 'draft',
       customer_id: source.customer_id,
       invoice_type: source.invoice_type,
       discount_pct: source.discount_pct,
       irpf_rate: source.irpf_rate,
       notes: source.notes,
+      project_id: source.project_id,
+      rectified_document_id: source.rectified_document_id,
+      rectification_reason: source.rectification_reason,
+      rectification_type: source.rectification_type,
     })
     .select('id')
     .single()
@@ -390,8 +417,8 @@ export async function duplicateInvoice(id: string): Promise<ActionResult> {
     }
   }
 
-  revalidatePath('/facturas')
-  redirect(`/facturas/${created.id}?flash=factura-duplicada`)
+  revalidatePath(KIND_PATH[kind].list)
+  redirect(`${detailPath(kind, created.id)}?flash=${duplicatedFlash(kind)}`)
 }
 
 // ---------- Búsquedas para los pickers ----------
@@ -433,4 +460,280 @@ export async function searchProducts(query: string): Promise<ProductHit[]> {
     vat_rate: Number(row.vat_rate),
     discount_pct: Number(row.discount_pct),
   }))
+}
+
+// ---------- Helpers por tipo de documento ----------
+
+function kindOfRow(docType: string | null | undefined): DocKind {
+  return docType && isDocKind(docType) ? docType : 'invoice'
+}
+
+function detailPath(kind: DocKind, id: string): string {
+  if (kind === 'quote') return `/presupuestos/${id}`
+  if (kind === 'delivery_note') return `/albaranes/${id}`
+  return `/facturas/${id}`
+}
+
+function issuedFlash(kind: DocKind, pdfFailed: boolean): string {
+  const base = { invoice: 'factura-emitida', credit_note: 'rectificativa-emitida', quote: 'presupuesto-emitido', delivery_note: 'albaran-emitido' }[kind]
+  return pdfFailed ? `${base}-pdf` : base
+}
+
+function deletedFlash(kind: DocKind): string {
+  return { invoice: 'factura-eliminada', credit_note: 'rectificativa-eliminada', quote: 'presupuesto-eliminado', delivery_note: 'albaran-eliminado' }[kind]
+}
+
+function duplicatedFlash(kind: DocKind): string {
+  return { invoice: 'factura-duplicada', credit_note: 'rectificativa-duplicada', quote: 'presupuesto-duplicado', delivery_note: 'albaran-duplicado' }[kind]
+}
+
+// Requisitos de emisión de presupuestos, albaranes y rectificativas (la BD vuelve a validarlos).
+function nonInvoiceIssueProblem(
+  kind: DocKind,
+  current: { customer_id: string | null; rectified_document_id: string | null; rectification_reason: string | null }
+): string | null {
+  if (requiresCustomer(kind, null) && !current.customer_id) return 'Selecciona un cliente antes de emitir.'
+  if (kind === 'credit_note') {
+    if (!current.rectified_document_id) return 'La rectificativa debe referirse a una factura emitida.'
+    return validateReason(current.rectification_reason ?? '')
+  }
+  return null
+}
+
+// ---------- Creación de documentos a partir de otros ----------
+
+// Inserta un borrador con sus líneas a partir de un constructor. Si falla alguna línea, se deshace la cabecera.
+async function insertDraftFromBuilder(tenantId: string, kind: DocKind, draft: NewDraft): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const supabase = await createClient()
+  const h = draft.header
+  const { data: created, error } = await supabase
+    .from('documents')
+    .insert({
+      tenant_id: tenantId,
+      doc_type: kind,
+      status: 'draft',
+      customer_id: h.customer_id,
+      invoice_type: h.invoice_type,
+      discount_pct: h.discount_pct,
+      irpf_rate: h.irpf_rate,
+      notes: h.notes,
+      project_id: h.project_id,
+      rectified_document_id: h.rectified_document_id,
+      rectification_reason: h.rectification_reason,
+      rectification_type: h.rectification_type,
+      due_date: h.due_date,
+      operation_date: h.operation_date,
+    })
+    .select('id')
+    .single()
+  if (error || !created) {
+    console.error('insertDraftFromBuilder', error?.code)
+    return { ok: false, error: 'No se pudo crear el borrador.' }
+  }
+
+  if (draft.lines.length > 0) {
+    const { error: linesError } = await supabase.from('document_lines').insert(
+      draft.lines.map((line, index) => ({
+        tenant_id: tenantId,
+        document_id: created.id,
+        position: finalPosition(index),
+        product_id: line.product_id,
+        description: line.description,
+        quantity: line.quantity,
+        unit_price: line.unit_price,
+        discount_pct: line.discount_pct,
+        vat_rate: line.vat_rate,
+        surcharge_rate: line.surcharge_rate,
+      }))
+    )
+    if (linesError) {
+      console.error('insertDraftFromBuilder lines', linesError.code)
+      await supabase.from('documents').delete().eq('id', created.id)
+      return { ok: false, error: friendlyDbError(linesError.message, 'No se pudieron copiar las líneas.') }
+    }
+  }
+  return { ok: true, id: created.id }
+}
+
+// Vínculo de conversión (presupuesto -> factura/albarán, albarán -> factura).
+async function linkDocuments(tenantId: string, fromIds: string[], toId: string): Promise<boolean> {
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from('document_links')
+    .insert(fromIds.map((from) => ({ tenant_id: tenantId, from_document_id: from, to_document_id: toId })))
+  if (error) console.error('linkDocuments', error.code)
+  return !error
+}
+
+type SourceRow = {
+  id: string
+  doc_type: string
+  status: string
+  legacy_table: string | null
+  customer_id: string | null
+  invoice_type: string | null
+  discount_pct: number
+  irpf_rate: number
+  notes: string | null
+  project_id: string | null
+  full_number: string | null
+  issue_date: string | null
+}
+
+type LoadedSource = { row: SourceRow; lines: SourceLine[] }
+
+async function loadSource(tenantId: string, id: string): Promise<LoadedSource | null> {
+  const supabase = await createClient()
+  const { data: row } = await supabase
+    .from('documents')
+    .select('id, doc_type, status, legacy_table, customer_id, invoice_type, discount_pct, irpf_rate, notes, project_id, full_number, issue_date')
+    .eq('id', id)
+    .eq('tenant_id', tenantId)
+    .maybeSingle()
+  if (!row) return null
+  const { data: lines } = await supabase
+    .from('document_lines')
+    .select('product_id, description, quantity, unit_price, discount_pct, vat_rate, surcharge_rate')
+    .eq('document_id', id)
+    .order('position', { ascending: true })
+  return {
+    row: { ...row, discount_pct: Number(row.discount_pct), irpf_rate: Number(row.irpf_rate) },
+    lines: (lines ?? []).map((line) => ({
+      product_id: line.product_id,
+      description: line.description,
+      quantity: Number(line.quantity),
+      unit_price: Number(line.unit_price),
+      discount_pct: Number(line.discount_pct),
+      vat_rate: Number(line.vat_rate),
+      surcharge_rate: Number(line.surcharge_rate),
+    })),
+  }
+}
+
+function sourceHeaderOf(row: SourceRow): SourceHeader {
+  return {
+    id: row.id,
+    full_number: row.full_number,
+    issue_date: row.issue_date,
+    invoice_type: row.invoice_type,
+    customer_id: row.customer_id,
+    discount_pct: row.discount_pct,
+    irpf_rate: row.irpf_rate,
+    notes: row.notes,
+    project_id: row.project_id,
+  }
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+// Rectificativa de una factura emitida. Mismas líneas con cantidad negativa; el usuario la ajusta en el editor.
+export async function createCreditNote(input: {
+  sourceId: string
+  type: RectificationCode
+  reason: string
+  mode: 'full' | 'partial'
+}): Promise<ActionResult> {
+  const tenantId = await requireTenantId()
+  if (!tenantId) return { ok: false, error: 'Sesión no válida. Vuelve a entrar.' }
+
+  const reasonError = validateReason(input.reason)
+  if (reasonError) return { ok: false, error: reasonError }
+  if (!isRectificationCode(input.type)) return { ok: false, error: 'Tipo de rectificación no válido.' }
+
+  const source = await loadSource(tenantId, input.sourceId)
+  if (!source) return { ok: false, error: 'La factura no existe o no tienes acceso.' }
+  if (source.row.doc_type !== 'invoice') return { ok: false, error: 'Sólo se puede rectificar una factura.' }
+  if (source.row.status === 'draft') return { ok: false, error: 'Emite la factura antes de rectificarla.' }
+  if (source.row.legacy_table) return { ok: false, error: 'Las facturas históricas se rectifican desde la aplicación anterior.' }
+
+  const draft = buildCreditNoteDraft({
+    source: sourceHeaderOf(source.row),
+    lines: source.lines,
+    chosen: input.type,
+    reason: input.reason,
+  })
+  const created = await insertDraftFromBuilder(tenantId, 'credit_note', draft)
+  if (!created.ok) return created
+
+  revalidatePath('/facturas')
+  redirect(`/facturas/${created.id}?flash=${input.mode === 'partial' ? 'rectificativa-creada-parcial' : 'rectificativa-creada'}`)
+}
+
+// Presupuesto -> factura o albarán. Crea un borrador con sus líneas y enlaza el presupuesto.
+export async function convertQuote(input: { id: string; target: 'invoice' | 'delivery_note' }): Promise<ActionResult> {
+  const tenantId = await requireTenantId()
+  if (!tenantId) return { ok: false, error: 'Sesión no válida. Vuelve a entrar.' }
+  if (!UUID_RE.test(input.id)) return { ok: false, error: 'Presupuesto no válido.' }
+
+  const source = await loadSource(tenantId, input.id)
+  if (!source) return { ok: false, error: 'El presupuesto no existe o no tienes acceso.' }
+  if (source.row.doc_type !== 'quote') return { ok: false, error: 'Sólo se pueden convertir presupuestos.' }
+  if (source.row.status === 'draft') return { ok: false, error: 'Emite el presupuesto antes de convertirlo.' }
+  if (!source.row.customer_id) return { ok: false, error: 'El presupuesto necesita cliente.' }
+
+  const draft = buildInvoiceFromQuote({ source: sourceHeaderOf(source.row), lines: source.lines })
+  if (input.target === 'delivery_note') draft.header.invoice_type = null
+  const created = await insertDraftFromBuilder(tenantId, input.target, draft)
+  if (!created.ok) return created
+  await linkDocuments(tenantId, [source.row.id], created.id)
+
+  revalidatePath('/presupuestos')
+  revalidatePath(detailPath('quote', source.row.id))
+  redirect(`${detailPath(input.target, created.id)}?flash=documento-creado-desde-presupuesto`)
+}
+
+// Varios albaranes del mismo cliente -> una factura. Una línea de encabezado por albarán.
+export async function invoiceDeliveryNotes(input: { ids: string[] }): Promise<ActionResult> {
+  const tenantId = await requireTenantId()
+  if (!tenantId) return { ok: false, error: 'Sesión no válida. Vuelve a entrar.' }
+
+  const ids = [...new Set(input.ids)]
+  if (ids.length === 0) return { ok: false, error: 'Selecciona al menos un albarán.' }
+  if (ids.some((id) => !UUID_RE.test(id))) return { ok: false, error: 'Albarán no válido.' }
+
+  const loadedAll = await Promise.all(ids.map((id) => loadSource(tenantId, id)))
+  const loaded = loadedAll.filter((s): s is LoadedSource => s !== null)
+  if (loaded.length !== ids.length) return { ok: false, error: 'Algún albarán no existe o no tienes acceso.' }
+  if (loaded.some((s) => s.row.doc_type !== 'delivery_note')) return { ok: false, error: 'Sólo se pueden facturar albaranes.' }
+
+  const conversions = await getConversions(ids)
+  const problem = deliveryGroupProblem(
+    loaded.map((s) => ({ customer_id: s.row.customer_id, invoiced: conversions[s.row.id]?.invoiced === true, status: s.row.status }))
+  )
+  if (problem) return { ok: false, error: problem }
+
+  const draft = buildInvoiceFromDeliveryNotes({
+    notes: loaded.map((s) => ({ source: sourceHeaderOf(s.row), lines: s.lines })),
+  })
+  const created = await insertDraftFromBuilder(tenantId, 'invoice', draft)
+  if (!created.ok) return created
+  await linkDocuments(tenantId, ids, created.id)
+
+  revalidatePath('/albaranes')
+  revalidatePath('/facturas')
+  redirect(`/facturas/${created.id}?flash=factura-creada-desde-albaranes`)
+}
+
+// Presupuesto: aceptado, rechazado o de vuelta a pendiente (emitido). La BD valida las transiciones.
+export async function setQuoteStatus(input: { id: string; status: 'issued' | 'accepted' | 'rejected' }): Promise<ActionResult> {
+  const tenantId = await requireTenantId()
+  if (!tenantId) return { ok: false, error: 'Sesión no válida. Vuelve a entrar.' }
+  if (!UUID_RE.test(input.id)) return { ok: false, error: 'Presupuesto no válido.' }
+
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('documents')
+    .update({ status: input.status })
+    .eq('id', input.id)
+    .eq('tenant_id', tenantId)
+    .eq('doc_type', 'quote')
+    .neq('status', 'draft')
+    .select('id')
+    .maybeSingle()
+  if (error) return { ok: false, error: friendlyDbError(error.message, 'No se pudo cambiar el estado del presupuesto.') }
+  if (!data) return { ok: false, error: 'El presupuesto no existe, está en borrador o no tienes acceso.' }
+
+  revalidatePath('/presupuestos')
+  revalidatePath(detailPath('quote', input.id))
+  return { ok: true }
 }

@@ -1,6 +1,8 @@
 import * as z from 'zod'
 import { parseDecimal } from '../../lib/parse-decimal'
 import { isValidDateOnly } from '../../lib/dates'
+import { INVOICE_TYPES_BY_KIND, type DocKind } from './kinds'
+import { REASON_MAX } from './rectification'
 
 // Esquema compartido cliente-servidor. Los importes llegan como texto (tal como los escribe
 // el usuario) y se convierten con parseDecimal. No importar nada de servidor aquí.
@@ -49,13 +51,16 @@ export type ParsedLine = {
 export type ParsedDraft = {
   id: string | null
   customer_id: string | null
-  invoice_type: InvoiceType
+  // Tipo de factura: F1/F2 en facturas, R1–R5 en rectificativas, null en presupuestos y albaranes.
+  invoice_type: string | null
   operation_date: string | null
   due_date: string | null
   discount_pct: number
   irpf_rate: number
   notes: string | null
   lines: ParsedLine[]
+  // Sólo rectificativas.
+  rectification_reason: string | null
 }
 
 const optionalUuid = z.string().nullable().refine((v) => v === null || UUID.test(v), 'Identificador no válido.')
@@ -78,12 +83,13 @@ const lineSchema = z.object({
 export const draftSchema = z.object({
   id: optionalUuid,
   customer_id: optionalUuid,
-  invoice_type: z.enum(INVOICE_TYPES, { error: 'Tipo de factura no válido.' }),
+  invoice_type: z.string().nullable(),
   operation_date: optionalDate,
   due_date: optionalDate,
   discount_pct: z.string(),
   irpf_rate: z.string(),
   notes: z.string().max(2000, 'Máximo 2000 caracteres.'),
+  rectification_reason: z.string().max(REASON_MAX, `Máximo ${REASON_MAX} caracteres.`).nullable().optional(),
   lines: z.array(lineSchema).max(MAX_LINES, `Máximo ${MAX_LINES} líneas.`),
 })
 
@@ -99,23 +105,27 @@ export function pathErrorsOf(error: z.ZodError): IssuePathErrors {
   return out
 }
 
+// signed: admite un signo menos delante (cantidades de rectificativas). El resto de importes no lo admite.
 function numberIn(
   value: string,
   label: string,
-  opts: { min: number; max: number; decimals: number; allowEmpty?: boolean },
+  opts: { min: number; max: number; decimals: number; allowEmpty?: boolean; signed?: boolean },
   issue: (message: string) => void
 ): number {
-  const parsed = parseDecimal(value)
+  const trimmed = value.trim()
+  const negative = opts.signed === true && trimmed.startsWith('-')
+  const parsed = parseDecimal(negative ? trimmed.slice(1) : value)
   if (!parsed.ok) {
     if (parsed.reason === 'empty' && opts.allowEmpty) return 0
     issue(parsed.reason === 'empty' ? `Introduce ${label}.` : `Formato de ${label} no válido.`)
     return 0
   }
+  const signed = negative ? -parsed.value : parsed.value
   if (parsed.decimals > opts.decimals) issue(`${capitalize(label)}: máximo ${opts.decimals} decimales.`)
-  if (parsed.value < opts.min || parsed.value > opts.max) {
+  if (signed < opts.min || signed > opts.max) {
     issue(`${capitalize(label)} fuera de rango (${opts.min}–${opts.max}).`)
   }
-  return parsed.value
+  return signed
 }
 
 function capitalize(text: string): string {
@@ -123,7 +133,11 @@ function capitalize(text: string): string {
 }
 
 // Validación completa: estructura + reglas numéricas. Devuelve datos listos para la BD.
-export function parseDraft(input: unknown): { ok: true; data: ParsedDraft } | { ok: false; errors: IssuePathErrors } {
+// El tipo de documento decide los tipos de factura válidos y si se admiten cantidades negativas.
+export function parseDraft(
+  input: unknown,
+  kind: DocKind = 'invoice'
+): { ok: true; data: ParsedDraft } | { ok: false; errors: IssuePathErrors } {
   const structural = draftSchema.safeParse(input)
   if (!structural.success) return { ok: false, errors: pathErrorsOf(structural.error) }
 
@@ -133,17 +147,39 @@ export function parseDraft(input: unknown): { ok: true; data: ParsedDraft } | { 
   }
 
   const d = structural.data
+  const allowedTypes = INVOICE_TYPES_BY_KIND[kind]
+  if (allowedTypes.length === 0) {
+    if (d.invoice_type !== null) add('invoice_type')('Este documento no lleva tipo de factura.')
+  } else if (d.invoice_type === null || !allowedTypes.includes(d.invoice_type)) {
+    add('invoice_type')('Tipo de factura no válido.')
+  }
+
   const discount = numberIn(d.discount_pct, 'descuento', { min: 0, max: 100, decimals: 2 }, add('discount_pct'))
   const irpf = numberIn(d.irpf_rate, 'IRPF', { min: 0, max: 100, decimals: 2 }, add('irpf_rate'))
 
+  const reason = (d.rectification_reason ?? '').trim()
+  if (kind === 'credit_note' && reason === '') add('rectification_reason')('Indica el motivo de la rectificación.')
+
+  const negativeAllowed = kind === 'credit_note'
   const lines: ParsedLine[] = d.lines.map((line, index) => {
     const at = (field: string) => add(`lines.${index}.${field}`)
+    // El precio es siempre positivo; el signo de una rectificativa va en la cantidad.
+    const unitPrice = numberIn(line.unit_price, 'precio', { min: 0, max: 1_000_000_000, decimals: 4 }, at('unit_price'))
+    const quantity = numberIn(
+      line.quantity,
+      'cantidad',
+      { min: negativeAllowed ? -1_000_000_000 : 0, max: 1_000_000_000, decimals: 3, signed: negativeAllowed },
+      at('quantity')
+    )
+    // Cantidad 0 sólo en líneas de encabezado (precio 0). Sin signo negativo salvo en rectificativas.
+    if (quantity === 0 && unitPrice !== 0) at('quantity')('La cantidad no puede ser 0 salvo en líneas de encabezado (precio 0).')
+    if (quantity < 0 && !negativeAllowed) at('quantity')('La cantidad debe ser positiva.')
     return {
       id: line.id,
       product_id: line.product_id,
       description: line.description,
-      quantity: numberIn(line.quantity, 'cantidad', { min: 0.001, max: 1_000_000_000, decimals: 3 }, at('quantity')),
-      unit_price: numberIn(line.unit_price, 'precio', { min: 0, max: 1_000_000_000, decimals: 4 }, at('unit_price')),
+      quantity,
+      unit_price: unitPrice,
       discount_pct: numberIn(line.discount_pct, 'descuento', { min: 0, max: 100, decimals: 2, allowEmpty: true }, at('discount_pct')),
       vat_rate: numberIn(line.vat_rate, 'IVA', { min: 0, max: 100, decimals: 2 }, at('vat_rate')),
       surcharge_rate: numberIn(line.surcharge_rate, 'recargo', { min: 0, max: 100, decimals: 2, allowEmpty: true }, at('surcharge_rate')),
@@ -164,6 +200,7 @@ export function parseDraft(input: unknown): { ok: true; data: ParsedDraft } | { 
       irpf_rate: irpf,
       notes: d.notes.trim() || null,
       lines,
+      rectification_reason: reason === '' ? null : reason,
     },
   }
 }

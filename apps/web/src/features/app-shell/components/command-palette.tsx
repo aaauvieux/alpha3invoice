@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { FilePlus2, UserPlus } from 'lucide-react'
+import { FileOutput, FilePlus2, FileText, UserPlus } from 'lucide-react'
 import {
   CommandDialog,
   CommandEmpty,
@@ -72,6 +72,14 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
           <CommandItem value="action-nuevo-cliente" onSelect={() => go('/clientes/nuevo')}>
             <UserPlus aria-hidden />
             Nuevo cliente
+          </CommandItem>
+          <CommandItem value="action-nuevo-presupuesto" onSelect={() => go('/presupuestos/nuevo')}>
+            <FileText aria-hidden />
+            Nuevo presupuesto
+          </CommandItem>
+          <CommandItem value="action-nuevo-albaran" onSelect={() => go('/albaranes/nuevo')}>
+            <FileOutput aria-hidden />
+            Nuevo albarán
           </CommandItem>
         </CommandGroup>
 

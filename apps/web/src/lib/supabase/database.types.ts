@@ -192,6 +192,66 @@ export type Database = {
           },
         ]
       }
+      document_links: {
+        Row: {
+          created_at: string
+          from_document_id: string
+          id: string
+          tenant_id: string
+          to_document_id: string
+        }
+        Insert: {
+          created_at?: string
+          from_document_id: string
+          id?: string
+          tenant_id: string
+          to_document_id: string
+        }
+        Update: {
+          created_at?: string
+          from_document_id?: string
+          id?: string
+          tenant_id?: string
+          to_document_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_links_from_document_id_fkey"
+            columns: ["from_document_id"]
+            isOneToOne: false
+            referencedRelation: "document_balances"
+            referencedColumns: ["document_id"]
+          },
+          {
+            foreignKeyName: "document_links_from_document_id_fkey"
+            columns: ["from_document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "document_links_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "document_links_to_document_id_fkey"
+            columns: ["to_document_id"]
+            isOneToOne: false
+            referencedRelation: "document_balances"
+            referencedColumns: ["document_id"]
+          },
+          {
+            foreignKeyName: "document_links_to_document_id_fkey"
+            columns: ["to_document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       document_series: {
         Row: {
           code: string
@@ -1461,6 +1521,7 @@ export type Database = {
           full_number: string | null
           issue_date: string | null
           paid: number | null
+          rectified: number | null
           tenant_id: string | null
           total: number | null
         }
@@ -1477,6 +1538,30 @@ export type Database = {
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      document_conversions: {
+        Row: {
+          converted_count: number | null
+          document_id: string | null
+          invoiced: boolean | null
+          target_numbers: string[] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_links_from_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "document_balances"
+            referencedColumns: ["document_id"]
+          },
+          {
+            foreignKeyName: "document_links_from_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
             referencedColumns: ["id"]
           },
         ]

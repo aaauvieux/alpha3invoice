@@ -1,11 +1,17 @@
 import Link from 'next/link'
 import { ChevronLeft, Download, FileText } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { formatCurrency } from '@/lib/format'
-import { formatDateOnly } from '@/lib/dates'
+import { formatDateOnly, todayInMadrid } from '@/lib/dates'
+import { customerLabel } from '../simplified'
+import { KIND_LABEL, KIND_PATH, KIND_PLURAL, type DocKind } from '../kinds'
+import { creditNoteBadge, convertedBadge, deliveryBadge, quoteBadge, type Badge as BadgeInfo } from '../lifecycle'
 import { DuplicateButton } from './duplicate-button'
 import { ShareDialog } from './share-dialog'
+import { FacturarButton, QuoteConvertActions, QuoteStatusActions, RectifyDialog } from './document-actions'
 import { LegacyBadge, StatusBadge, invoiceTypeLabel } from './status-badge'
+import { cn } from '@/lib/utils'
 
 export type ReadonlyDocument = {
   id: string
@@ -33,6 +39,7 @@ export type ReadonlyDocument = {
   total: number
   pdf_path: string | null
   legacy_table: string | null
+  rectification_reason: string | null
 }
 
 export type ReadonlyLine = {
@@ -55,53 +62,81 @@ export type ReadonlyBreakdown = {
   surcharge_amount: number | null
 }
 
-export function InvoiceReadonly({
+export type LinkedDoc = { id: string; fullNumber: string | null; issueDate: string | null; total: number; status: string }
+
+export type ReadonlyBalance = { total: number; paid: number; rectified: number; balance: number }
+
+export type ReadonlyConversion = { convertedCount: number; targetNumbers: string[]; invoiced: boolean }
+
+// Vista de solo lectura de un documento emitido (o histórico) de cualquier tipo.
+export function DocumentReadonly({
+  kind,
   doc,
   lines,
   breakdown,
   balance,
   companyName,
+  rectifiedOf,
+  rectifications,
+  conversion,
+  valued,
 }: {
+  kind: DocKind
   doc: ReadonlyDocument
   lines: ReadonlyLine[]
   breakdown: ReadonlyBreakdown[]
-  balance: number | null
+  balance: ReadonlyBalance | null
   companyName: string
+  rectifiedOf: LinkedDoc | null
+  rectifications: LinkedDoc[]
+  conversion: ReadonlyConversion | null
+  valued: boolean
 }) {
   const isLegacy = doc.legacy_table !== null
-  const issuedNumber = doc.full_number ?? 'Factura'
+  const number = doc.full_number ?? `${KIND_LABEL[kind]} sin número`
+  const simplified = doc.invoice_type === 'F2'
+  const badge = kindBadge(kind, doc, conversion, todayInMadrid())
+  const showCobro = kind === 'invoice' || kind === 'credit_note'
+  const pdfHref = `/documentos/${doc.id}/pdf`
+  const canRectify = kind === 'invoice' && !isLegacy && doc.status !== 'draft'
+  const listHref = KIND_PATH[kind].list.split('?')[0] ?? '/facturas'
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="space-y-3">
-        <Link href="/facturas" className="inline-flex items-center gap-1 text-sm text-zinc-600 hover:text-zinc-900">
+        <Link href={listHref} className="inline-flex items-center gap-1 text-sm text-zinc-600 hover:text-zinc-900 dark:text-zinc-300">
           <ChevronLeft className="size-4" aria-hidden />
-          Facturas
+          {KIND_PLURAL[kind]}
         </Link>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">{issuedNumber}</h1>
-              <StatusBadge status={doc.status} />
+              <h1 className="num text-2xl font-semibold tracking-tight text-foreground">{number}</h1>
+              {kind === 'invoice' ? <StatusBadge status={doc.status} balance={balance?.balance ?? null} /> : <BadgeChip badge={badge} />}
+              {conversion?.convertedCount && kind === 'quote' ? <BadgeChip badge={convertedBadge()} /> : null}
+              {simplified && kind === 'invoice' ? <Badge variant="outline">Simplificada</Badge> : null}
               {isLegacy ? <LegacyBadge /> : null}
             </div>
-            <p className="text-sm text-zinc-500">
-              {invoiceTypeLabel(doc.invoice_type)} · Emitida el {doc.issue_date ? formatDateOnly(doc.issue_date) : '—'}
+            <p className="text-sm text-muted-foreground">
+              {kind === 'invoice' ? invoiceTypeLabel(doc.invoice_type) : KIND_LABEL[kind]}
+              {doc.invoice_type && kind === 'credit_note' ? ` · ${doc.invoice_type}` : ''}
+              {' · '}
+              {kind === 'quote' ? 'Emitido' : 'Emitida'} el {doc.issue_date ? formatDateOnly(doc.issue_date) : '—'}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <a
-              href={`/facturas/${doc.id}/pdf`}
+              href={pdfHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
+              className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-3.5 py-2 text-sm font-medium text-foreground hover:bg-muted"
             >
               <FileText className="size-4" aria-hidden />
               Ver PDF
             </a>
             <a
-              href={`/facturas/${doc.id}/pdf?download=1`}
-              className="inline-flex items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
+              href={`${pdfHref}?download=1`}
+              className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-3.5 py-2 text-sm font-medium text-foreground hover:bg-muted"
             >
               <Download className="size-4" aria-hidden />
               Descargar
@@ -115,124 +150,227 @@ export function InvoiceReadonly({
               companyName={companyName}
             />
             {isLegacy ? null : <DuplicateButton documentId={doc.id} />}
+            {canRectify ? <RectifyDialog documentId={doc.id} simplified={simplified} /> : null}
           </div>
         </div>
       </div>
 
+      {kind === 'credit_note' && rectifiedOf ? (
+        <Card className="space-y-1 p-5 text-sm">
+          <p className="text-foreground">
+            Rectifica la factura{' '}
+            <Link href={`/facturas/${rectifiedOf.id}`} className="font-medium text-brand underline-offset-4 hover:underline">
+              {rectifiedOf.fullNumber ?? 'sin número'}
+            </Link>{' '}
+            del {rectifiedOf.issueDate ? formatDateOnly(rectifiedOf.issueDate, 'short') : 'sin fecha'}
+          </p>
+          <p className="text-muted-foreground">Tipo {doc.invoice_type ?? '—'} · Rectificación por diferencias</p>
+          {doc.rectification_reason ? <p className="text-muted-foreground">Motivo: {doc.rectification_reason}</p> : null}
+        </Card>
+      ) : null}
+
+      {kind === 'invoice' && rectifications.length > 0 ? (
+        <Card className="space-y-2 p-5 text-sm">
+          <p className="font-medium text-foreground">Rectificada por</p>
+          <ul className="space-y-1">
+            {rectifications.map((item) => (
+              <li key={item.id} className="flex flex-wrap items-center justify-between gap-2">
+                <Link href={`/facturas/${item.id}`} className="num font-medium text-brand underline-offset-4 hover:underline">
+                  {item.fullNumber ?? 'Rectificativa'}
+                </Link>
+                <span className="num text-destructive">{formatCurrency(item.total)}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
+
+      {kind === 'quote' && doc.status !== 'draft' && !isLegacy ? (
+        <Card className="space-y-4 p-5">
+          <h2 className="text-sm font-semibold text-foreground">Estado del presupuesto</h2>
+          <QuoteStatusActions id={doc.id} status={doc.status} />
+          {conversion && conversion.targetNumbers.length > 0 ? (
+            <p className="text-sm text-muted-foreground">Convertido en {conversion.targetNumbers.join(', ')}.</p>
+          ) : (
+            <QuoteConvertActions id={doc.id} />
+          )}
+        </Card>
+      ) : null}
+
+      {kind === 'delivery_note' && doc.status !== 'draft' && !isLegacy ? (
+        <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
+          <p className="text-sm text-foreground">
+            {conversion?.invoiced ? `Facturado en ${conversion.targetNumbers.join(', ')}.` : 'Pendiente de facturar.'}
+          </p>
+          {conversion?.invoiced ? null : <FacturarButton id={doc.id} />}
+        </Card>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="space-y-4 p-6 lg:col-span-2">
-          <h2 className="text-sm font-semibold text-zinc-900">Cliente</h2>
+          <h2 className="text-sm font-semibold text-foreground">Cliente</h2>
           <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
             <Field
               label="Nombre / Razón social"
-              value={doc.customer_name ?? (doc.invoice_type === 'F2' ? 'Cliente final (sin identificar)' : null)}
+              value={doc.customer_name ? doc.customer_name : kind === 'invoice' && simplified ? customerLabel(null) : null}
             />
             <Field label="NIF" value={doc.customer_nif} />
             <Field label="Dirección" value={doc.customer_address} className="sm:col-span-2" />
             <Field label="Ciudad" value={[doc.customer_postal_code, doc.customer_city].filter(Boolean).join(' ') || null} />
             <Field label="Provincia y país" value={[doc.customer_province, doc.customer_country].filter(Boolean).join(', ') || null} />
             <Field label="Fecha de operación" value={doc.operation_date ? formatDateOnly(doc.operation_date) : null} />
-            <Field label="Vencimiento" value={doc.due_date ? formatDateOnly(doc.due_date) : null} />
+            {kind !== 'credit_note' ? (
+              <Field label={kind === 'quote' ? 'Válido hasta' : 'Vencimiento'} value={doc.due_date ? formatDateOnly(doc.due_date) : null} />
+            ) : null}
           </dl>
         </Card>
 
-        <Card className="space-y-4 p-6">
-          <h2 className="text-sm font-semibold text-zinc-900">Cobro</h2>
-          <dl className="space-y-3 text-sm">
-            <Row label="Total" value={formatCurrency(doc.total)} strong />
-            <Row label="Pendiente de cobro" value={balance === null ? '—' : formatCurrency(balance)} />
-          </dl>
-          {doc.notes ? <p className="whitespace-pre-line border-t border-zinc-200 pt-4 text-sm text-zinc-600">{doc.notes}</p> : null}
-        </Card>
+        {showCobro ? (
+          <Card className="space-y-4 p-6">
+            <h2 className="text-sm font-semibold text-foreground">Cobro</h2>
+            <dl className="space-y-3 text-sm">
+              <Row label="Total" value={formatCurrency(doc.total)} strong />
+              {balance ? (
+                <>
+                  <Row label="Cobrado" value={formatCurrency(balance.paid)} />
+                  {balance.rectified !== 0 ? <Row label="Rectificado" value={formatCurrency(balance.rectified)} /> : null}
+                  <Row label="Pendiente de cobro" value={formatCurrency(balance.balance)} />
+                </>
+              ) : (
+                <Row label="Pendiente de cobro" value="—" />
+              )}
+            </dl>
+          </Card>
+        ) : (
+          <Card className="space-y-3 p-6">
+            <h2 className="text-sm font-semibold text-foreground">Notas</h2>
+            <p className="text-sm text-muted-foreground">{doc.notes ?? 'Sin notas.'}</p>
+          </Card>
+        )}
       </div>
 
-      <Card className="overflow-hidden">
+      <Card className="overflow-hidden p-0">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-zinc-200 text-sm">
-            <thead className="bg-zinc-50 text-left text-xs font-medium text-zinc-500">
-              <tr>
-                <th className="px-4 py-3">#</th>
-                <th className="px-4 py-3">Descripción</th>
-                <th className="px-4 py-3 text-right">Cant.</th>
-                <th className="px-4 py-3 text-right">Precio</th>
-                <th className="px-4 py-3 text-right">Dto. %</th>
-                <th className="px-4 py-3 text-right">IVA %</th>
-                <th className="px-4 py-3 text-right">Base</th>
+          <table className="min-w-full text-sm">
+            <thead className="sticky top-0 z-10 bg-card text-left text-xs font-medium text-muted-foreground">
+              <tr className="border-b border-border">
+                <th scope="col" className="px-4 py-3">#</th>
+                <th scope="col" className="px-4 py-3">Descripción</th>
+                <th scope="col" className="px-4 py-3 text-right">Cant.</th>
+                {valued ? (
+                  <>
+                    <th scope="col" className="px-4 py-3 text-right">Precio</th>
+                    <th scope="col" className="px-4 py-3 text-right">Dto. %</th>
+                    <th scope="col" className="px-4 py-3 text-right">IVA %</th>
+                    <th scope="col" className="px-4 py-3 text-right">Base</th>
+                  </>
+                ) : null}
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100">
-              {lines.map((line) => (
-                <tr key={line.id}>
-                  <td className="px-4 py-3 text-zinc-500">{line.position}</td>
-                  <td className="px-4 py-3 text-zinc-900">{line.description}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{line.quantity}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{formatCurrency(line.unit_price)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{line.discount_pct} %</td>
-                  <td className="px-4 py-3 text-right tabular-nums">
-                    {line.vat_rate} %{line.surcharge_rate > 0 ? ` + ${line.surcharge_rate} % recargo` : ''}
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums font-medium text-zinc-900">
-                    {line.line_base === null ? '—' : formatCurrency(line.line_base)}
-                  </td>
-                </tr>
-              ))}
+            <tbody className="divide-y divide-border">
+              {lines.map((line) => {
+                const heading = line.quantity === 0 && line.unit_price === 0
+                return (
+                  <tr key={line.id} className={cn(heading && 'bg-muted/60 font-semibold')}>
+                    <td className="px-4 py-3 text-muted-foreground">{line.position}</td>
+                    <td className="px-4 py-3 text-foreground">{line.description}</td>
+                    {heading ? (
+                      <td colSpan={valued ? 5 : 1} />
+                    ) : (
+                      <>
+                        <td className="num px-4 py-3 text-right">{line.quantity}</td>
+                        {valued ? (
+                          <>
+                            <td className="num px-4 py-3 text-right">{formatCurrency(line.unit_price)}</td>
+                            <td className="num px-4 py-3 text-right">{line.discount_pct} %</td>
+                            <td className="num px-4 py-3 text-right">
+                              {line.vat_rate} %{line.surcharge_rate > 0 ? ` + ${line.surcharge_rate} % recargo` : ''}
+                            </td>
+                            <td className="num px-4 py-3 text-right font-medium text-foreground">
+                              {line.line_base === null ? '—' : formatCurrency(line.line_base)}
+                            </td>
+                          </>
+                        ) : null}
+                      </>
+                    )}
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="space-y-3 p-6">
-          <h2 className="text-sm font-semibold text-zinc-900">Desglose de impuestos</h2>
-          {breakdown.length === 0 ? (
-            <p className="text-sm text-zinc-500">Sin desglose.</p>
-          ) : (
-            <ul className="space-y-2 text-sm">
-              {breakdown.map((row) => (
-                <li key={`${row.vat_rate}-${row.surcharge_rate}`} className="flex flex-wrap justify-between gap-2 tabular-nums text-zinc-700">
-                  <span>
-                    Base {formatCurrency(Number(row.base ?? 0))} · IVA {row.vat_rate ?? 0} %
-                    {Number(row.surcharge_rate ?? 0) > 0 ? ` · Recargo ${row.surcharge_rate} %` : ''}
-                  </span>
-                  <span>{formatCurrency(Number(row.vat_amount ?? 0) + Number(row.surcharge_amount ?? 0))}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+      {valued ? (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card className="space-y-3 p-6">
+            <h2 className="text-sm font-semibold text-foreground">Desglose de impuestos</h2>
+            {breakdown.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Sin desglose.</p>
+            ) : (
+              <ul className="space-y-2 text-sm">
+                {breakdown.map((row) => (
+                  <li key={`${row.vat_rate}-${row.surcharge_rate}`} className="num flex flex-wrap justify-between gap-2 text-foreground">
+                    <span>
+                      Base {formatCurrency(Number(row.base ?? 0))} · IVA {row.vat_rate ?? 0} %
+                      {Number(row.surcharge_rate ?? 0) > 0 ? ` · Recargo ${row.surcharge_rate} %` : ''}
+                    </span>
+                    <span>{formatCurrency(Number(row.vat_amount ?? 0) + Number(row.surcharge_amount ?? 0))}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
 
-        <Card className="space-y-3 p-6">
-          <h2 className="text-sm font-semibold text-zinc-900">Totales</h2>
-          <dl className="space-y-2 text-sm">
-            <Row label="Base imponible" value={formatCurrency(doc.tax_base)} />
-            <Row label="IVA" value={formatCurrency(doc.vat_total)} />
-            {doc.surcharge_total > 0 ? <Row label="Recargo de equivalencia" value={formatCurrency(doc.surcharge_total)} /> : null}
-            {doc.irpf_amount > 0 ? <Row label={`Retención IRPF (${doc.irpf_rate} %)`} value={`−${formatCurrency(doc.irpf_amount)}`} /> : null}
-            <Row label="Total" value={formatCurrency(doc.total)} strong />
-          </dl>
-        </Card>
-      </div>
+          <Card className="space-y-3 p-6">
+            <h2 className="text-sm font-semibold text-foreground">Totales</h2>
+            <dl className="space-y-2 text-sm">
+              <Row label="Base imponible" value={formatCurrency(doc.tax_base)} />
+              <Row label="IVA" value={formatCurrency(doc.vat_total)} />
+              {doc.surcharge_total !== 0 ? <Row label="Recargo de equivalencia" value={formatCurrency(doc.surcharge_total)} /> : null}
+              {doc.irpf_amount > 0 ? <Row label={`Retención IRPF (${doc.irpf_rate} %)`} value={`−${formatCurrency(doc.irpf_amount)}`} /> : null}
+              <Row label={kind === 'quote' ? 'Total presupuesto' : kind === 'credit_note' ? 'Total rectificado' : 'Total'} value={formatCurrency(doc.total)} strong />
+            </dl>
+            {simplified && kind === 'invoice' ? <p className="text-xs text-muted-foreground">IVA incluido en el total.</p> : null}
+          </Card>
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">Albarán sin valorar: no muestra precios ni importes.</p>
+      )}
+
     </div>
   )
 }
 
+function kindBadge(kind: DocKind, doc: ReadonlyDocument, conversion: ReadonlyConversion | null, todayYmd: string): BadgeInfo {
+  if (kind === 'quote') return quoteBadge({ status: doc.status, validUntil: doc.due_date, todayYmd })
+  if (kind === 'delivery_note') return deliveryBadge({ status: doc.status, invoiced: conversion?.invoiced === true })
+  if (kind === 'credit_note') return creditNoteBadge(doc.status)
+  return { label: doc.status, tone: 'draft' }
+}
+
+function BadgeChip({ badge }: { badge: BadgeInfo }) {
+  return (
+    <Badge variant="outline" className="border-transparent font-medium">
+      {badge.label}
+    </Badge>
+  )
+}
 
 function Field({ label, value, className = '' }: { label: string; value: string | null; className?: string }) {
   return (
     <div className={`space-y-1 ${className}`}>
-      <dt className="text-sm text-zinc-500">{label}</dt>
-      <dd className="text-sm">{value ? <span className="text-zinc-900">{value}</span> : <span className="text-zinc-400">—</span>}</dd>
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="text-sm">{value ? <span className="text-foreground">{value}</span> : <span className="text-muted-foreground">—</span>}</dd>
     </div>
   )
 }
 
 function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className={`flex items-baseline justify-between gap-4 ${strong ? 'border-t border-zinc-200 pt-3 text-base font-semibold text-zinc-900' : 'text-zinc-700'}`}>
+    <div className={`flex items-baseline justify-between gap-4 ${strong ? 'border-t border-border pt-3 text-base font-semibold text-foreground' : 'text-foreground/80'}`}>
       <dt>{label}</dt>
-      <dd className="tabular-nums">{value}</dd>
+      <dd className="num">{value}</dd>
     </div>
   )
 }
-

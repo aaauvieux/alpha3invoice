@@ -1,6 +1,6 @@
 import 'server-only'
 import { createClient } from '@/lib/supabase/server'
-import { getBalances, getPendingCollection } from '@/features/documents/queries'
+import { getBalances, getConversions, getPendingCollection } from '@/features/documents/queries'
 import { shiftMonth } from './math'
 
 // Datos del dashboard. Todas las fechas son solo día (YYYY-MM-DD) y se agregan como texto:
@@ -28,6 +28,8 @@ export type DashboardData = {
   recent: RecentInvoice[]
   topCustomers: TopCustomer[]
   yearTotal: number
+  // Presupuestos abiertos: emitidos, sin respuesta, sin convertir y no caducados.
+  openQuotes: { count: number; total: number }
 }
 
 const ISSUED = ['issued', 'accepted']
@@ -46,7 +48,7 @@ export async function getDashboardData(tenantId: string, todayYmd: string): Prom
       .from('documents')
       .select('issue_date, total, customer_name')
       .eq('tenant_id', tenantId)
-      .eq('doc_type', 'invoice')
+      .in('doc_type', ['invoice', 'credit_note'])
       .in('status', ISSUED)
       .gte('issue_date', seriesFrom),
     supabase
@@ -94,6 +96,25 @@ export async function getDashboardData(tenantId: string, todayYmd: string): Prom
     .sort((a, b) => b.total - a.total)
     .slice(0, 5)
 
+  const quotes = await supabase
+    .from('documents')
+    .select('id, total, due_date')
+    .eq('tenant_id', tenantId)
+    .eq('doc_type', 'quote')
+    .eq('status', 'issued')
+  if (quotes.error) throw new Error(`No se pudieron cargar los presupuestos: ${quotes.error.message}`)
+  const quoteRows = quotes.data ?? []
+  const quoteConversions = await getConversions(quoteRows.map((row) => row.id))
+  const openQuotes = quoteRows.reduce(
+    (acc, row) => {
+      const converted = (quoteConversions[row.id]?.convertedCount ?? 0) > 0
+      const expired = row.due_date !== null && row.due_date < todayYmd
+      if (converted || expired) return acc
+      return { count: acc.count + 1, total: acc.total + Number(row.total) }
+    },
+    { count: 0, total: 0 }
+  )
+
   const recentRows = recent.data ?? []
   const balances = await getBalances(recentRows.map((row) => row.id))
 
@@ -114,5 +135,6 @@ export async function getDashboardData(tenantId: string, todayYmd: string): Prom
     })),
     topCustomers,
     yearTotal,
+    openQuotes,
   }
 }

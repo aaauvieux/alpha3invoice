@@ -8,6 +8,7 @@ export type TenantBranding = {
   logoPath: string | null
   defaultVatRate: number
   simplifiedLimit: number
+  deliveryNoteValued: boolean
 }
 
 // Plantillas y datos visuales del tenant. RLS limita las filas a su empresa.
@@ -20,7 +21,7 @@ export async function loadTenantBranding(tenantId: string): Promise<TenantBrandi
       .eq('tenant_id', tenantId),
     supabase
       .from('tenants')
-      .select('brand_color, document_footer, logo_path, default_vat_rate, simplified_invoice_limit')
+      .select('brand_color, document_footer, logo_path, default_vat_rate, simplified_invoice_limit, delivery_note_valued')
       .eq('id', tenantId)
       .single(),
   ])
@@ -43,6 +44,7 @@ export async function loadTenantBranding(tenantId: string): Promise<TenantBrandi
     logoPath: tenant.data.logo_path,
     defaultVatRate: Number(tenant.data.default_vat_rate),
     simplifiedLimit: Number(tenant.data.simplified_invoice_limit),
+    deliveryNoteValued: tenant.data.delivery_note_valued === true,
   }
 }
 

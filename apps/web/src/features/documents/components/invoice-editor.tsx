@@ -10,10 +10,13 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { inputClass } from '@/components/ui/field'
 import { formatCurrency } from '@/lib/format'
-import { todayInMadrid } from '@/lib/dates'
+import { formatDateOnly, todayInMadrid } from '@/lib/dates'
 import { parseDecimal } from '@/lib/parse-decimal'
 import { deleteDraft, duplicateInvoice, issueInvoice, saveDraft, type CustomerHit, type DbTotals, type ProductHit } from '../actions'
-import { MAX_LINES, type InvoiceType } from '../schema'
+import { MAX_LINES } from '../schema'
+import { requiresCustomer, type DocKind } from '../kinds'
+import { isRectificationCode, RECTIFICATION_OPTIONS, REASON_MAX, SIMPLIFIED_RECTIFICATION_LABEL, validateReason } from '../rectification'
+const SIMPLIFIED_RECTIFICATION_HELP = 'Rectificativa de factura simplificada.'
 import { computeTotals, sameTotals, type LineInput } from '../totals'
 import { exceedsLimit, FULL_INVOICE_HINT, formatEurosWhole, issueBlockers, ivaIncluidoOf, limitMessage } from '../simplified'
 import { CustomerPicker, ProductPicker } from './pickers'
@@ -32,12 +35,32 @@ export type EditorLine = {
 
 export type EditorHeader = {
   customer: CustomerHit | null
-  invoice_type: InvoiceType
+  // Facturas: F1/F2. Rectificativas: R1–R5. Presupuestos y albaranes: vacío.
+  invoice_type: string
   operation_date: string
+  // Facturas: vencimiento. Presupuestos: "Válido hasta".
   due_date: string
   discount_pct: string
   irpf_rate: string
   notes: string
+  // Sólo rectificativas: motivo obligatorio.
+  reason: string
+}
+
+// Factura rectificada (sólo rectificativas): cabecera de referencia y cliente bloqueado.
+export type RectifiedInfo = {
+  fullNumber: string | null
+  issueDate: string | null
+  customerName: string | null
+  // F1/F2 de la original: si es F2 la rectificación es R5 fija.
+  invoiceType: string | null
+}
+
+type InvoiceTypeValue = 'F1' | 'F2'
+
+// Texto del botón y del diálogo de emisión según el tipo de documento.
+function emitLabel(kind: DocKind): string {
+  return { invoice: 'Emitir factura', credit_note: 'Emitir rectificativa', quote: 'Emitir presupuesto', delivery_note: 'Emitir albarán' }[kind]
 }
 
 export type RateOption = { id: string; label: string; rate: number }
@@ -48,6 +71,8 @@ export type ServerTotals = {
 }
 
 type InvoiceEditorProps = {
+  kind: DocKind
+  rectified: RectifiedInfo | null
   documentId: string | null
   header: EditorHeader
   lines: EditorLine[]
@@ -68,6 +93,33 @@ const newKey = () => `line-${++keySeed}`
 function numberOrZero(text: string): number {
   const parsed = parseDecimal(text)
   return parsed.ok ? parsed.value : 0
+}
+
+function editorDetailPath(kind: DocKind, id: string): string {
+  if (kind === 'quote') return `/presupuestos/${id}`
+  if (kind === 'delivery_note') return `/albaranes/${id}`
+  return `/facturas/${id}`
+}
+
+function editorSavedFlash(kind: DocKind): string {
+  return { invoice: 'factura-guardada', credit_note: 'rectificativa-guardada', quote: 'presupuesto-guardado', delivery_note: 'albaran-guardado' }[kind]
+}
+
+// Bloqueos de emisión de presupuestos, albaranes y rectificativas.
+function kindBlockers(
+  kind: DocKind,
+  customerId: string | null,
+  rectificationType: string,
+  reason: string
+): { message: string }[] {
+  const blocks: { message: string }[] = []
+  if (requiresCustomer(kind, null) && !customerId) blocks.push({ message: 'Selecciona un cliente antes de emitir.' })
+  if (kind === 'credit_note') {
+    if (!isRectificationCode(rectificationType)) blocks.push({ message: 'Elige el tipo de rectificación.' })
+    const reasonError = validateReason(reason)
+    if (reasonError) blocks.push({ message: reasonError })
+  }
+  return blocks
 }
 
 function decimalText(value: number): string {
@@ -102,17 +154,35 @@ export function lineFromProduct(product: ProductHit): EditorLine {
   }
 }
 
-// Convierte las líneas del editor a números para la vista previa. null si alguna es inválida.
-function previewInputs(lines: EditorLine[]): { inputs: LineInput[]; invalid: number[] } {
+// Cantidad con signo menos sólo en rectificativas (allowNegative).
+function signedQuantity(text: string, allowNegative: boolean): { ok: boolean; value: number } {
+  const trimmed = text.trim()
+  if (allowNegative && trimmed.startsWith('-')) {
+    const parsed = parseDecimal(trimmed.slice(1))
+    return parsed.ok ? { ok: true, value: -parsed.value } : { ok: false, value: 0 }
+  }
+  const parsed = parseDecimal(text)
+  return parsed.ok ? { ok: true, value: parsed.value } : { ok: false, value: 0 }
+}
+
+// Convierte las líneas del editor a números para la vista previa. Lista de líneas inválidas.
+// Cantidad 0 sólo en líneas de encabezado (precio 0). Negativas sólo en rectificativas.
+function previewInputs(lines: EditorLine[], allowNegative: boolean): { inputs: LineInput[]; invalid: number[] } {
   const inputs: LineInput[] = []
   const invalid: number[] = []
   lines.forEach((line, index) => {
-    const quantity = parseDecimal(line.quantity)
+    const quantity = signedQuantity(line.quantity, allowNegative)
     const price = parseDecimal(line.unit_price)
     const discount = line.discount_pct.trim() === '' ? { ok: true as const, value: 0 } : parseDecimal(line.discount_pct)
     const vat = parseDecimal(line.vat_rate)
     const surcharge = line.surcharge_rate.trim() === '' ? { ok: true as const, value: 0 } : parseDecimal(line.surcharge_rate)
-    if (!quantity.ok || !price.ok || !discount.ok || !vat.ok || !surcharge.ok || quantity.value <= 0) {
+    const priceOk = price.ok ? price.value : 0
+    const badQuantity =
+      !quantity.ok ||
+      (quantity.value === 0 && priceOk !== 0) ||
+      (quantity.value < 0 && !allowNegative) ||
+      (quantity.value === 0 && priceOk === 0 && !line.description.trim())
+    if (!quantity.ok || !price.ok || !discount.ok || !vat.ok || !surcharge.ok || badQuantity) {
       invalid.push(index)
       return
     }
@@ -147,7 +217,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
   const [issueError, setIssueError] = useState<string | null>(null)
 
   const preview = useMemo(() => {
-    const { inputs, invalid } = previewInputs(lines)
+    const { inputs, invalid } = previewInputs(lines, props.kind === 'credit_note')
     if (invalid.length > 0) return { totals: null, invalid }
     const totals = computeTotals({
       lines: inputs,
@@ -155,7 +225,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
       irpfRate: numberOrZero(header.irpf_rate),
     })
     return { totals, invalid }
-  }, [lines, header.discount_pct, header.irpf_rate])
+  }, [lines, header.discount_pct, header.irpf_rate, props.kind])
 
   const isDraftSaved = documentId !== null
   // IVA incluido de la vista previa (sin IRPF). null mientras las líneas estén incompletas.
@@ -166,12 +236,16 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
         surchargeTotal: preview.totals.surchargeTotal,
       })
     : null
-  const blockers = issueBlockers({
-    invoiceType: header.invoice_type,
-    customerId: header.customer?.id ?? null,
-    ivaIncluido,
-    limit: props.simplifiedLimit,
-  })
+  // Motivos por los que no se puede emitir todavía (la BD también valida).
+  const blockers: { message: string }[] =
+    props.kind === 'invoice'
+      ? issueBlockers({
+          invoiceType: header.invoice_type === 'F2' ? 'F2' : 'F1',
+          customerId: header.customer?.id ?? null,
+          ivaIncluido,
+          limit: props.simplifiedLimit,
+        })
+      : kindBlockers(props.kind, header.customer?.id ?? null, header.invoice_type, header.reason)
   const simplifiedOverLimit =
     header.invoice_type === 'F2' && ivaIncluido !== null && exceedsLimit(ivaIncluido, props.simplifiedLimit)
   const mismatch =
@@ -203,14 +277,17 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
 
   function payload() {
     return {
+      kind: props.kind,
       id: documentId,
       customer_id: header.customer?.id ?? null,
-      invoice_type: header.invoice_type,
+      // Facturas: F1/F2. Rectificativas: R1–R5. Presupuestos y albaranes: sin tipo de factura.
+      invoice_type: props.kind === 'invoice' || props.kind === 'credit_note' ? header.invoice_type : null,
       operation_date: header.operation_date || null,
       due_date: header.due_date || null,
       discount_pct: header.discount_pct,
       irpf_rate: header.irpf_rate,
       notes: header.notes,
+      rectification_reason: props.kind === 'credit_note' ? header.reason : null,
       lines: lines.map((line) => ({
         id: line.id,
         product_id: line.product_id,
@@ -241,7 +318,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
     setDocumentId(result.id)
     setServerTotals({ totals: result.totals, breakdown: result.breakdown })
     if (result.isNew) {
-      router.replace(`/facturas/${result.id}?flash=factura-guardada`)
+      router.replace(`${editorDetailPath(props.kind, result.id)}?flash=${editorSavedFlash(props.kind)}`)
     }
     setMessage({ tone: 'success', text: 'Borrador guardado.' })
     return result.id
@@ -284,11 +361,25 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
     <div className="space-y-8">
       {message ? <Alert tone={message.tone === 'success' ? 'success' : message.tone === 'error' ? 'error' : 'info'}>{message.text}</Alert> : null}
 
-      <TypeSelector
-        value={header.invoice_type}
-        onChange={(value) => setHeader((h) => ({ ...h, invoice_type: value }))}
-        error={headerError('invoice_type')}
-      />
+      {props.kind === 'invoice' ? (
+        <TypeSelector
+          value={header.invoice_type}
+          onChange={(value) => setHeader((h) => ({ ...h, invoice_type: value }))}
+          error={headerError('invoice_type')}
+        />
+      ) : null}
+
+      {props.kind === 'credit_note' ? (
+        <RectificationPanel
+          rectified={props.rectified}
+          type={header.invoice_type}
+          onType={(value) => setHeader((h) => ({ ...h, invoice_type: value }))}
+          reason={header.reason}
+          onReason={(value) => setHeader((h) => ({ ...h, reason: value }))}
+          typeError={headerError('invoice_type')}
+          reasonError={headerError('rectification_reason')}
+        />
+      ) : null}
 
       {simplifiedOverLimit ? (
         <div role="alert" className="flex flex-col gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-100">
@@ -301,23 +392,35 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
 
       <Section title="Cabecera">
         <div className="space-y-1.5 sm:col-span-2">
-          <span className="block text-sm font-medium text-zinc-800">
-            {header.invoice_type === 'F2' ? 'Cliente (opcional)' : 'Cliente'}
-          </span>
-          <CustomerPicker
-            selected={header.customer}
-            onSelect={(customer) => setHeader((h) => ({ ...h, customer }))}
-            error={headerError('customer_id')}
-          />
-          {header.invoice_type === 'F2' && !header.customer ? (
-            <p className="rounded-lg bg-muted px-3 py-2 text-sm text-foreground">Cliente final (sin identificar)</p>
-          ) : null}
-          <p className="text-sm text-zinc-500">
-            ¿Cliente nuevo?{' '}
-            <Link href="/clientes/nuevo" className="font-medium text-zinc-900 underline-offset-4 hover:underline dark:text-zinc-100">
-              Crear cliente
-            </Link>
-          </p>
+          {props.kind === 'credit_note' && props.rectified ? (
+            <>
+              <span className="block text-sm font-medium text-zinc-800">Cliente</span>
+              <p className="rounded-lg bg-muted px-3 py-2 text-sm text-foreground">
+                {props.rectified.customerName ?? 'Cliente final (sin identificar)'}
+              </p>
+              <p className="text-sm text-muted-foreground">Es el mismo cliente de la factura rectificada.</p>
+            </>
+          ) : (
+            <>
+              <span className="block text-sm font-medium text-zinc-800">
+                {props.kind === 'invoice' && header.invoice_type === 'F2' ? 'Cliente (opcional)' : 'Cliente'}
+              </span>
+              <CustomerPicker
+                selected={header.customer}
+                onSelect={(customer) => setHeader((h) => ({ ...h, customer }))}
+                error={headerError('customer_id')}
+              />
+              {props.kind === 'invoice' && header.invoice_type === 'F2' && !header.customer ? (
+                <p className="rounded-lg bg-muted px-3 py-2 text-sm text-foreground">Cliente final (sin identificar)</p>
+              ) : null}
+              <p className="text-sm text-zinc-500">
+                ¿Cliente nuevo?{' '}
+                <Link href="/clientes/nuevo" className="font-medium text-zinc-900 underline-offset-4 hover:underline dark:text-zinc-100">
+                  Crear cliente
+                </Link>
+              </p>
+            </>
+          )}
         </div>
         <DateField
           id="operation_date"
@@ -327,13 +430,16 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
           error={headerError('operation_date')}
           hint="Opcional. La fecha de emisión se elige al emitir."
         />
-        <DateField
-          id="due_date"
-          label="Vencimiento"
-          value={header.due_date}
-          onChange={(value) => setHeader((h) => ({ ...h, due_date: value }))}
-          error={headerError('due_date')}
-        />
+        {props.kind !== 'credit_note' ? (
+          <DateField
+            id="due_date"
+            label={props.kind === 'quote' ? 'Válido hasta' : 'Vencimiento'}
+            value={header.due_date}
+            onChange={(value) => setHeader((h) => ({ ...h, due_date: value }))}
+            error={headerError('due_date')}
+            hint={props.kind === 'quote' ? 'Por defecto, 30 días desde hoy. Pasada esta fecha el presupuesto caduca.' : undefined}
+          />
+        ) : null}
         <NumberField
           id="header_discount"
           label="Descuento general (%)"
@@ -418,7 +524,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
                   {lines.map((line, index) => {
                     const base = preview.totals?.lineBases[index]
                     return (
-                      <tr key={line.key} className="align-top">
+                      <tr key={line.key} className={line.quantity === "0" && line.unit_price === "0" ? "align-top bg-muted/60" : "align-top"}>
                         <td className="px-2 py-2 pt-3 text-zinc-500">{index + 1}</td>
                         <td className="min-w-56 px-2 py-2">
                           <input
@@ -426,7 +532,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
                             onChange={(event) => updateLine(line.key, { description: event.target.value })}
                             aria-label={`Descripción línea ${index + 1}`}
                             aria-invalid={Boolean(lineErrors(index, 'description'))}
-                            className={inputClass}
+                            className={`${inputClass}${line.quantity === "0" && line.unit_price === "0" ? " font-semibold" : ""}`}
                           />
                           {lineErrors(index, 'description') ? <CellError text={lineErrors(index, 'description')} /> : null}
                         </td>
@@ -496,7 +602,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
         </div>
       </Section>
 
-      {header.invoice_type === 'F2' ? (
+      {props.kind === 'invoice' && header.invoice_type === 'F2' ? (
         <p className="text-sm text-muted-foreground">
           Límite de esta empresa: {formatEurosWhole(props.simplifiedLimit)} con IVA incluido. {FULL_INVOICE_HINT}
         </p>
@@ -553,7 +659,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
             aria-describedby={blockers.length > 0 ? 'issue-blocker' : undefined}
             className="inline-flex items-center justify-center rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Emitir factura
+            {emitLabel(props.kind)}
           </button>
         </div>
       </div>
@@ -566,7 +672,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
       <Dialog open={issueOpen} onOpenChange={setIssueOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Emitir factura</DialogTitle>
+            <DialogTitle>{emitLabel(props.kind)}</DialogTitle>
             <DialogDescription>
               Al emitir se asigna el número definitivo de la serie y la factura deja de ser editable. Esta acción no se puede deshacer.
             </DialogDescription>
@@ -588,7 +694,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>¿Eliminar el borrador?</AlertDialogTitle>
-            <AlertDialogDescription>Se borrarán el borrador y sus líneas. Las facturas emitidas no se pueden eliminar.</AlertDialogDescription>
+            <AlertDialogDescription>Se borrarán el borrador y sus líneas. Los documentos emitidos no se pueden eliminar.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
@@ -616,11 +722,11 @@ function TypeSelector({
   onChange,
   error,
 }: {
-  value: InvoiceType
-  onChange: (value: InvoiceType) => void
+  value: string
+  onChange: (value: InvoiceTypeValue) => void
   error?: string
 }) {
-  const options: { value: InvoiceType; label: string; description: string }[] = [
+  const options: { value: InvoiceTypeValue; label: string; description: string }[] = [
     { value: 'F1', label: 'Completa (F1)', description: 'Para deducir el IVA. Requiere cliente con NIF.' },
     {
       value: 'F2',
@@ -843,5 +949,84 @@ function IconButton({
     >
       {children}
     </button>
+  )
+}
+
+// Cabecera de la rectificativa: referencia a la factura, tipo de rectificación y motivo obligatorio.
+function RectificationPanel({
+  rectified,
+  type,
+  onType,
+  reason,
+  onReason,
+  typeError,
+  reasonError,
+}: {
+  rectified: RectifiedInfo | null
+  type: string
+  onType: (value: string) => void
+  reason: string
+  onReason: (value: string) => void
+  typeError?: string
+  reasonError?: string
+}) {
+  const fixed = rectified?.invoiceType === 'F2'
+  const selected = RECTIFICATION_OPTIONS.find((option) => option.value === type)
+  const reference = rectified
+    ? `Rectifica la factura ${rectified.fullNumber ?? 'sin número'} del ${rectified.issueDate ? formatDateOnly(rectified.issueDate, 'short') : 'sin fecha'}`
+    : 'Rectificativa'
+  return (
+    <div className="space-y-4 rounded-xl border border-border bg-muted/40 p-5">
+      <p className="text-sm font-medium text-foreground">{reference}</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <label htmlFor="rectification_type" className="block text-sm font-medium text-zinc-800 dark:text-zinc-100">
+            Tipo de rectificación
+          </label>
+          {fixed ? (
+            <p className="rounded-lg bg-card px-3 py-2 text-sm text-foreground">{SIMPLIFIED_RECTIFICATION_LABEL}</p>
+          ) : (
+            <select
+              id="rectification_type"
+              value={type}
+              onChange={(event) => onType(event.target.value)}
+              aria-invalid={Boolean(typeError)}
+              className={inputClass}
+            >
+              <option value="">Elige un tipo…</option>
+              {RECTIFICATION_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          )}
+          <p className="text-sm text-muted-foreground">
+            {fixed ? SIMPLIFIED_RECTIFICATION_HELP : (selected?.help ?? 'Elige el motivo legal que corresponde.')}
+          </p>
+          {typeError ? <p className="text-sm text-destructive">{typeError}</p> : null}
+        </div>
+        <div className="space-y-1.5">
+          <label htmlFor="rectification_reason" className="block text-sm font-medium text-zinc-800 dark:text-zinc-100">
+            Motivo
+          </label>
+          <textarea
+            id="rectification_reason"
+            rows={3}
+            maxLength={REASON_MAX}
+            value={reason}
+            onChange={(event) => onReason(event.target.value)}
+            aria-invalid={Boolean(reasonError)}
+            className={inputClass}
+          />
+          <div className="flex justify-between gap-3 text-sm">
+            {reasonError ? <p className="text-destructive">{reasonError}</p> : <span />}
+            <p className="shrink-0 text-muted-foreground">
+              {reason.length}/{REASON_MAX}
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
   )
 }
