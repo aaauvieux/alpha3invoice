@@ -5,7 +5,7 @@ import { ChevronLeft } from 'lucide-react'
 import { getActiveTenant } from '@/lib/tenant'
 import { todayInMadrid } from '@/lib/dates'
 import { InvoiceEditor, type EditorHeader } from './components/invoice-editor'
-import { KIND_PLURAL, KIND_PATH, type DocKind } from './kinds'
+import { KIND_PLURAL, documentHref, type DocKind } from './kinds'
 import { defaultValidUntil } from './validity'
 import { getTenantBilling, listTaxRates } from './queries'
 
@@ -35,7 +35,7 @@ export async function NewDocumentView({ kind, invoiceType }: { kind: DocKind; in
     reason: '',
   }
 
-  const listPath = KIND_PATH[kind].list.split('?')[0] ?? '/facturas'
+  const listPath = documentHref(kind)
   const title =
     kind === 'invoice' && invoiceType === 'F2'
       ? 'Nueva factura simplificada'

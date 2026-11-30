@@ -14,7 +14,7 @@ import { formatDateOnly, todayInMadrid } from '@/lib/dates'
 import { parseDecimal } from '@/lib/parse-decimal'
 import { deleteDraft, duplicateInvoice, issueInvoice, saveDraft, type CustomerHit, type DbTotals, type ProductHit } from '../actions'
 import { MAX_LINES } from '../schema'
-import { requiresCustomer, type DocKind } from '../kinds'
+import { documentHref, requiresCustomer, type DocKind } from '../kinds'
 import { isRectificationCode, RECTIFICATION_OPTIONS, REASON_MAX, SIMPLIFIED_RECTIFICATION_LABEL, validateReason } from '../rectification'
 const SIMPLIFIED_RECTIFICATION_HELP = 'Rectificativa de factura simplificada.'
 import { computeTotals, sameTotals, type LineInput } from '../totals'
@@ -96,9 +96,7 @@ function numberOrZero(text: string): number {
 }
 
 function editorDetailPath(kind: DocKind, id: string): string {
-  if (kind === 'quote') return `/presupuestos/${id}`
-  if (kind === 'delivery_note') return `/albaranes/${id}`
-  return `/facturas/${id}`
+  return documentHref(kind, id)
 }
 
 function editorSavedFlash(kind: DocKind): string {

@@ -10,7 +10,7 @@ import { getInvoiceBreakdown } from './queries'
 import { matchKnownDbMessage } from './db-messages'
 import { ensureStoredInvoicePdf } from './pdf/service'
 import { issueBlockers, ivaIncluidoOf } from './simplified'
-import { isDocKind, KIND_PATH, requiresCustomer, type DocKind } from './kinds'
+import { documentHref, isDocKind, requiresCustomer, type DocKind } from './kinds'
 import { buildCreditNoteDraft, buildInvoiceFromDeliveryNotes, buildInvoiceFromQuote, deliveryGroupProblem, type NewDraft, type SourceHeader, type SourceLine } from './drafts'
 import { isRectificationCode, validateReason, type RectificationCode } from './rectification'
 import { getConversions } from './queries'
@@ -221,8 +221,8 @@ async function writeDraft(tenantId: string, draft: ParsedDraft, kind: DocKind): 
     surcharge_amount: Number(row.surcharge_amount),
   }))
 
-  revalidatePath(KIND_PATH[kind].list)
-  revalidatePath(`/facturas/${documentId}`)
+  revalidatePath(documentHref(kind))
+  revalidatePath(documentHref(kind, documentId))
   revalidatePath('/dashboard')
   return { ok: true, id: documentId, isNew, totals, breakdown }
 }
@@ -319,7 +319,7 @@ export async function issueInvoice(input: unknown): Promise<ActionResult> {
     pdfFailed = true
   }
 
-  revalidatePath(KIND_PATH[kind].list)
+  revalidatePath(documentHref(kind))
   revalidatePath(detailPath(kind, parsed.data.id))
   revalidatePath('/dashboard')
   redirect(`${detailPath(kind, parsed.data.id)}?flash=${issuedFlash(kind, pdfFailed)}`)
@@ -348,9 +348,9 @@ export async function deleteDraft(id: string): Promise<ActionResult> {
   if (error) return { ok: false, error: friendlyDbError(error.message, 'No se pudo eliminar el borrador.') }
 
   const kind = kindOfRow(current.doc_type)
-  revalidatePath(KIND_PATH[kind].list)
+  revalidatePath(documentHref(kind))
   revalidatePath('/dashboard')
-  redirect(`${KIND_PATH[kind].list.split('?')[0]}?flash=${deletedFlash(kind)}`)
+  redirect(`${documentHref(kind)}?flash=${deletedFlash(kind)}`)
 }
 
 // Crea un borrador copiando cliente, cabecera y líneas (sin fechas ni número). Conserva el tipo de documento.
@@ -417,7 +417,7 @@ export async function duplicateInvoice(id: string): Promise<ActionResult> {
     }
   }
 
-  revalidatePath(KIND_PATH[kind].list)
+  revalidatePath(documentHref(kind))
   redirect(`${detailPath(kind, created.id)}?flash=${duplicatedFlash(kind)}`)
 }
 
@@ -469,9 +469,7 @@ function kindOfRow(docType: string | null | undefined): DocKind {
 }
 
 function detailPath(kind: DocKind, id: string): string {
-  if (kind === 'quote') return `/presupuestos/${id}`
-  if (kind === 'delivery_note') return `/albaranes/${id}`
-  return `/facturas/${id}`
+  return documentHref(kind, id)
 }
 
 function issuedFlash(kind: DocKind, pdfFailed: boolean): string {
@@ -656,7 +654,7 @@ export async function createCreditNote(input: {
   if (!created.ok) return created
 
   revalidatePath('/facturas')
-  redirect(`/facturas/${created.id}?flash=${input.mode === 'partial' ? 'rectificativa-creada-parcial' : 'rectificativa-creada'}`)
+  redirect(`${documentHref('credit_note', created.id)}?flash=${input.mode === 'partial' ? 'rectificativa-creada-parcial' : 'rectificativa-creada'}`)
 }
 
 // Presupuesto -> factura o albarán. Crea un borrador con sus líneas y enlaza el presupuesto.
@@ -711,7 +709,7 @@ export async function invoiceDeliveryNotes(input: { ids: string[] }): Promise<Ac
 
   revalidatePath('/albaranes')
   revalidatePath('/facturas')
-  redirect(`/facturas/${created.id}?flash=factura-creada-desde-albaranes`)
+  redirect(`${documentHref('invoice', created.id)}?flash=factura-creada-desde-albaranes`)
 }
 
 // Presupuesto: aceptado, rechazado o de vuelta a pendiente (emitido). La BD valida las transiciones.

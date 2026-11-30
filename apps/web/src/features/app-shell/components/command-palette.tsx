@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/command'
 import { formatCurrency } from '@/lib/format'
 import { customerLabel } from '@/features/documents/simplified'
+import { documentHref } from '@/features/documents/kinds'
 import { NAV_SECTIONS } from '../nav'
 import { searchPalette, type PaletteResults } from '../search-actions'
 
@@ -97,7 +98,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         {results.invoices.length > 0 ? (
           <CommandGroup heading="Facturas">
             {results.invoices.map((invoice) => (
-              <CommandItem key={invoice.id} value={`factura ${invoice.number} ${customerLabel(invoice.customer)} ${invoice.id}`} onSelect={() => go(`/facturas/${invoice.id}`)}>
+              <CommandItem key={invoice.id} value={`factura ${invoice.number} ${customerLabel(invoice.customer)} ${invoice.id}`} onSelect={() => go(documentHref("invoice", invoice.id))}>
                 <span className="num shrink-0">{invoice.number}</span>
                 <span className={invoice.customer ? "truncate text-muted-foreground" : "truncate italic text-muted-foreground"}>{customerLabel(invoice.customer)}</span>
                 <span className="num ml-auto shrink-0 text-xs">{formatCurrency(invoice.total)}</span>

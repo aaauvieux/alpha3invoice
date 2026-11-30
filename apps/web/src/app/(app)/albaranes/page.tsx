@@ -21,7 +21,6 @@ async function Albaranes({ searchParams }: { searchParams: SearchParams }) {
     <DocumentListView
       kind="delivery_note"
       raw={raw}
-      basePath="/albaranes"
       newLabel="Nuevo albarán"
       description="Selecciona albaranes pendientes del mismo cliente para facturarlos juntos."
       facturable

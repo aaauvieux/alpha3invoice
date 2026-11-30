@@ -26,12 +26,49 @@ export const KIND_SERIES: Record<DocKind, string> = {
   delivery_note: 'A',
 }
 
-// Ruta de listado y de nuevo documento por tipo.
+// Sección de la app de cada tipo (primer segmento de su ruta). Facturas y rectificativas comparten /facturas.
+const SECTION: Record<DocKind, string> = {
+  invoice: 'facturas',
+  credit_note: 'facturas',
+  quote: 'presupuestos',
+  delivery_note: 'albaranes',
+}
+
+// Segmento de "nuevo documento" por tipo (la ruta de facturas es /facturas/nueva).
+const NEW_SEGMENT: Record<DocKind, string> = {
+  invoice: 'nueva',
+  credit_note: 'nueva',
+  quote: 'nuevo',
+  delivery_note: 'nuevo',
+}
+
+// Quita barras sobrantes de un segmento: "/a/" -> "a".
+function segment(value: string): string {
+  return value.replace(/^\/+|\/+$/g, '')
+}
+
+// Ruta absoluta de la app para un documento. Siempre una sola barra inicial, sin "//" ni barra final.
+//  documentHref('quote')                -> /presupuestos
+//  documentHref('quote', undefined, 'new') -> /presupuestos/nuevo
+//  documentHref('quote', id)            -> /presupuestos/<id>
+//  documentHref('quote', id, 'pdf')     -> /documentos/<id>/pdf   (PDF genérico para todos los tipos)
+export function documentHref(kind: DocKind, id?: string, suffix?: 'new' | 'pdf'): string {
+  if (suffix === 'pdf') {
+    if (!id) throw new Error('documentHref: el PDF necesita id')
+    return `/documentos/${segment(id)}/pdf`
+  }
+  if (!id) {
+    return suffix === 'new' ? `/${SECTION[kind]}/${NEW_SEGMENT[kind]}` : `/${SECTION[kind]}`
+  }
+  return `/${SECTION[kind]}/${segment(id)}`
+}
+
+// Ruta de listado y de nuevo documento por tipo. Los listados de rectificativas usan la vista de facturas.
 export const KIND_PATH: Record<DocKind, { list: string; create: string }> = {
-  invoice: { list: '/facturas', create: '/facturas/nueva' },
-  credit_note: { list: '/facturas?vista=rectificativas', create: '/facturas' },
-  quote: { list: '/presupuestos', create: '/presupuestos/nuevo' },
-  delivery_note: { list: '/albaranes', create: '/albaranes/nuevo' },
+  invoice: { list: documentHref('invoice'), create: documentHref('invoice', undefined, 'new') },
+  credit_note: { list: `${documentHref('credit_note')}?vista=rectificativas`, create: documentHref('credit_note') },
+  quote: { list: documentHref('quote'), create: documentHref('quote', undefined, 'new') },
+  delivery_note: { list: documentHref('delivery_note'), create: documentHref('delivery_note', undefined, 'new') },
 }
 
 // Nombre de archivo del PDF para descargas (sin caracteres problemáticos).

@@ -21,7 +21,6 @@ async function Presupuestos({ searchParams }: { searchParams: SearchParams }) {
     <DocumentListView
       kind="quote"
       raw={raw}
-      basePath="/presupuestos"
       newLabel="Nuevo presupuesto"
       description="Caducan a su fecha de validez."
       facturable={false}

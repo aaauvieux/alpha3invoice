@@ -7,6 +7,7 @@ import { CircuitPattern } from '@/components/brand/circuit-pattern'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { customerLabel } from '@/features/documents/simplified'
+import { documentHref } from '@/features/documents/kinds'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -273,7 +274,7 @@ function RecentInvoices({ invoices }: { invoices: DashboardData['recent'] }) {
               {invoices.map((invoice) => (
                 <TableRow key={invoice.id}>
                   <TableCell className="num">
-                    <Link href={`/facturas/${invoice.id}`} className="font-medium text-brand underline-offset-4 hover:underline">
+                    <Link href={documentHref("invoice", invoice.id)} className="font-medium text-brand underline-offset-4 hover:underline">
                       {invoice.number}
                     </Link>
                     {invoice.simplified ? (

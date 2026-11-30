@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { customerLabel } from '@/features/documents/simplified'
+import { documentHref } from '@/features/documents/kinds'
 import { PageHeader } from '@/components/page-header'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Pagination } from '@/components/pagination'
@@ -245,7 +246,7 @@ async function FacturasList({ searchParams }: { searchParams: SearchParams }) {
                   return (
                     <TableRow key={invoice.id} className="relative">
                       <TableCell className="num font-medium text-foreground">
-                        <Link href={`/facturas/${invoice.id}`} className="after:absolute after:inset-0 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                        <Link href={documentHref("invoice", invoice.id)} className="after:absolute after:inset-0 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
                           {invoice.full_number ?? 'Borrador'}
                         </Link>
                         {invoice.legacy_table ? <span className="ml-2 align-middle"><LegacyBadge /></span> : null}

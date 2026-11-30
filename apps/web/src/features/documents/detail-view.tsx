@@ -8,7 +8,7 @@ import { getActiveTenant } from '@/lib/tenant'
 import { InvoiceEditor } from './components/invoice-editor'
 import { DocumentReadonly, type LinkedDoc, type ReadonlyDocument } from './components/invoice-readonly'
 import { loadDraftEditor, loadRectifiedInfo } from './editor-data'
-import { KIND_LABEL, KIND_PATH, KIND_PLURAL, isDocKind, type DocKind } from './kinds'
+import { KIND_LABEL, KIND_PLURAL, documentHref, isDocKind, type DocKind } from './kinds'
 import {
   getConversions,
   getDocumentAny,
@@ -34,7 +34,7 @@ export async function DocumentDetailView({ id, allowed }: { id: string; allowed:
   const kind: DocKind = doc.doc_type && isDocKind(doc.doc_type) ? doc.doc_type : 'invoice'
   if (!allowed.includes(kind)) notFound()
 
-  const listPath = KIND_PATH[kind].list.split('?')[0] ?? '/facturas'
+  const listPath = documentHref(kind)
 
   // Borrador propio: se edita.
   if (doc.status === 'draft' && doc.legacy_table === null) {
@@ -59,7 +59,7 @@ export async function DocumentDetailView({ id, allowed }: { id: string; allowed:
               Borrador
             </span>
             <a
-              href={`/documentos/${doc.id}/pdf`}
+              href={documentHref(kind, doc.id, 'pdf')}
               target="_blank"
               rel="noopener noreferrer"
               className="text-sm font-medium text-foreground underline-offset-4 hover:underline"

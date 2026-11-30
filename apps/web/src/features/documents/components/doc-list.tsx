@@ -14,6 +14,7 @@ import { customerLabel } from '../simplified'
 import { invoiceDeliveryNotes } from '../actions'
 import { ToneBadge } from './tone-badge'
 import type { Badge as BadgeInfo } from '../lifecycle'
+import { documentHref, type DocKind } from '../kinds'
 
 export type DocListRow = {
   id: string
@@ -29,7 +30,7 @@ export type DocListRow = {
 }
 
 // Tabla de documentos. Con "facturable" añade selección y el botón de facturar albaranes seleccionados.
-export function DocList({ rows, detailBase, facturable = false }: { rows: DocListRow[]; detailBase: string; facturable?: boolean }) {
+export function DocList({ rows, kind, facturable = false }: { rows: DocListRow[]; kind: DocKind; facturable?: boolean }) {
   const [selected, setSelected] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
@@ -88,7 +89,7 @@ export function DocList({ rows, detailBase, facturable = false }: { rows: DocLis
                     </TableCell>
                   ) : null}
                   <TableCell className="num font-medium text-foreground">
-                    <Link href={`/${detailBase}/${row.id}`} className="after:absolute after:inset-0 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                    <Link href={documentHref(kind, row.id)} className="after:absolute after:inset-0 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
                       {row.number}
                     </Link>
                   </TableCell>

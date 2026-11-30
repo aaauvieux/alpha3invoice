@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/card'
 import { formatCurrency } from '@/lib/format'
 import { formatDateOnly, todayInMadrid } from '@/lib/dates'
 import { customerLabel } from '../simplified'
-import { KIND_LABEL, KIND_PATH, KIND_PLURAL, type DocKind } from '../kinds'
+import { KIND_LABEL, KIND_PLURAL, documentHref, type DocKind } from "../kinds"
 import { creditNoteBadge, convertedBadge, deliveryBadge, quoteBadge, type Badge as BadgeInfo } from '../lifecycle'
 import { DuplicateButton } from './duplicate-button'
 import { ShareDialog } from './share-dialog'
@@ -97,9 +97,9 @@ export function DocumentReadonly({
   const simplified = doc.invoice_type === 'F2'
   const badge = kindBadge(kind, doc, conversion, todayInMadrid())
   const showCobro = kind === 'invoice' || kind === 'credit_note'
-  const pdfHref = `/documentos/${doc.id}/pdf`
+  const pdfHref = documentHref(kind, doc.id, 'pdf')
   const canRectify = kind === 'invoice' && !isLegacy && doc.status !== 'draft'
-  const listHref = KIND_PATH[kind].list.split('?')[0] ?? '/facturas'
+  const listHref = documentHref(kind)
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -159,7 +159,7 @@ export function DocumentReadonly({
         <Card className="space-y-1 p-5 text-sm">
           <p className="text-foreground">
             Rectifica la factura{' '}
-            <Link href={`/facturas/${rectifiedOf.id}`} className="font-medium text-brand underline-offset-4 hover:underline">
+            <Link href={documentHref('credit_note', rectifiedOf.id)} className="font-medium text-brand underline-offset-4 hover:underline">
               {rectifiedOf.fullNumber ?? 'sin número'}
             </Link>{' '}
             del {rectifiedOf.issueDate ? formatDateOnly(rectifiedOf.issueDate, 'short') : 'sin fecha'}
@@ -175,7 +175,7 @@ export function DocumentReadonly({
           <ul className="space-y-1">
             {rectifications.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center justify-between gap-2">
-                <Link href={`/facturas/${item.id}`} className="num font-medium text-brand underline-offset-4 hover:underline">
+                <Link href={documentHref('invoice', item.id)} className="num font-medium text-brand underline-offset-4 hover:underline">
                   {item.fullNumber ?? 'Rectificativa'}
                 </Link>
                 <span className="num text-destructive">{formatCurrency(item.total)}</span>

@@ -12,7 +12,7 @@ import { FileOutput, Plus } from 'lucide-react'
 import { PAGE_SIZE, listDocuments, parsePage, sanitizeSearch, type InvoiceFilters, type ListTab } from './queries'
 import { deliveryBadge, quoteBadge, DELIVERY_TABS, QUOTE_TABS } from './lifecycle'
 import { DocList, type DocListRow } from './components/doc-list'
-import { KIND_PATH, KIND_PLURAL, type DocKind } from './kinds'
+import { KIND_PATH, KIND_PLURAL, documentHref, type DocKind } from './kinds'
 
 type RawParams = { q?: string; page?: string; tab?: string }
 
@@ -29,14 +29,12 @@ const TAB_LABELS: Record<ListTab, string> = {
 export async function DocumentListView({
   kind,
   raw,
-  basePath,
   newLabel,
   description,
   facturable,
 }: {
   kind: Extract<DocKind, 'quote' | 'delivery_note'>
   raw: RawParams
-  basePath: string
   newLabel: string
   description: string
   facturable: boolean
@@ -45,6 +43,7 @@ export async function DocumentListView({
   if (!active) redirect('/')
   const tenantId = active.tenant.id
   const todayYmd = todayInMadrid()
+  const basePath = documentHref(kind)
 
   const tabs = kind === 'quote' ? QUOTE_TABS : DELIVERY_TABS
   const tab = (tabs as readonly string[]).includes(raw.tab ?? '') ? (raw.tab as ListTab) : 'all'
@@ -129,7 +128,7 @@ export async function DocumentListView({
         />
       ) : (
         <>
-          <DocList rows={rows} detailBase={basePath} facturable={facturable} />
+          <DocList rows={rows} kind={kind} facturable={facturable} />
           <Pagination page={filters.page} pageSize={PAGE_SIZE} total={total} hrefFor={(page) => listHref(basePath, { ...raw, page: String(page) })} />
         </>
       )}
