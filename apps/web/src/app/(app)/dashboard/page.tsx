@@ -1,6 +1,7 @@
 import { Card } from '@/components/ui/card'
 import { getActiveTenant } from '@/lib/tenant'
-import { formatCurrency, formatDate } from '@/lib/format'
+import { formatCurrency } from '@/lib/format'
+import { formatTimestamp, todayInMadrid } from '@/lib/dates'
 import { getMonthlyIssuedTotal, getPendingCollection } from '@/features/documents/queries'
 
 export const metadata = { title: 'Inicio · Alpha3Invoice' }
@@ -8,12 +9,12 @@ export const metadata = { title: 'Inicio · Alpha3Invoice' }
 export default async function DashboardPage() {
   const active = await getActiveTenant()
   const now = new Date()
-  const today = formatDate(now)
+  const today = formatTimestamp(now)
   const tenantId = active?.tenant.id
 
   // Facturado este mes y pendiente de cobro. Presupuestos y gastos llegan en entregas posteriores.
   const [issuedThisMonth, pending] = tenantId
-    ? await Promise.all([getMonthlyIssuedTotal(tenantId, now), getPendingCollection(tenantId)])
+    ? await Promise.all([getMonthlyIssuedTotal(tenantId, todayInMadrid(now)), getPendingCollection(tenantId)])
     : [null, null]
 
   const KPIS = [

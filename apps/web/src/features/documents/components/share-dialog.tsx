@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, Link2, Mail, MessageCircle } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
-import { formatDate } from '@/lib/format'
+import { formatTimestamp } from '@/lib/dates'
 import { createInvoiceShareLink } from '../share/actions'
 import { DEFAULT_SHARE_DAYS, SHARE_DAY_OPTIONS, type ShareDays } from '../share/days'
 import { buildMailtoUrl, buildShareMessage, buildWhatsAppUrl, invoiceSubject } from '../share/message'
@@ -150,7 +150,7 @@ export function ShareDialog(props: ShareDialogProps) {
 
               <p className="text-sm text-zinc-600">
                 {ready.expiresAt
-                  ? `El enlace caduca el ${formatDate(ready.expiresAt)}.`
+                  ? `El enlace caduca el ${formatTimestamp(ready.expiresAt)}.`
                   : 'Enlace externo de la factura histórica, sin fecha de caducidad.'}
               </p>
 

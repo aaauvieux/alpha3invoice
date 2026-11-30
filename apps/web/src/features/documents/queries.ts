@@ -1,5 +1,6 @@
 import 'server-only'
 import { createClient } from '@/lib/supabase/server'
+import { isValidDateOnly, monthRange } from '@/lib/dates'
 
 export const PAGE_SIZE = 25
 
@@ -16,14 +17,13 @@ export type InvoiceFilters = {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const DATE = /^\d{4}-\d{2}-\d{2}$/
 
 export function parseEstadoFactura(raw: string | undefined): EstadoFactura {
   return ESTADOS_FACTURA.includes(raw as EstadoFactura) ? (raw as EstadoFactura) : 'todas'
 }
 
 export function parseDateParam(raw: string | undefined): string {
-  return raw && DATE.test(raw) && !Number.isNaN(Date.parse(raw)) ? raw : ''
+  return raw && isValidDateOnly(raw) ? raw : ''
 }
 
 export function parseUuidParam(raw: string | undefined): string {
@@ -209,14 +209,12 @@ export async function getTenantBilling(tenantId: string) {
   return { defaultIrpfRate: Number(data.default_irpf_rate), entityType: data.entity_type }
 }
 
-export async function getMonthlyIssuedTotal(tenantId: string, today: Date): Promise<number> {
+export async function getMonthlyIssuedTotal(tenantId: string, todayYmd: string): Promise<number> {
   const supabase = await createClient()
-  const year = today.getFullYear()
-  const month = String(today.getMonth() + 1).padStart(2, '0')
-  const first = `${year}-${month}-01`
-  // Último día del mes en calendario local (toISOString usaría UTC y podría restar un día).
-  const lastDay = new Date(year, today.getMonth() + 1, 0).getDate()
-  const last = `${year}-${month}-${String(lastDay).padStart(2, '0')}`
+  // Mes actual en Madrid (todayYmd = todayInMadrid()). No depende de la zona del proceso.
+  const range = monthRange(todayYmd)
+  if (!range) throw new Error('Fecha de referencia no válida.')
+  const { first, last } = range
   const { data, error } = await supabase
     .from('documents')
     .select('total')

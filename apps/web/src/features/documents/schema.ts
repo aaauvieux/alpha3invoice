@@ -1,5 +1,6 @@
 import * as z from 'zod'
 import { parseDecimal } from '../../lib/parse-decimal'
+import { isValidDateOnly } from '../../lib/dates'
 
 // Esquema compartido cliente-servidor. Los importes llegan como texto (tal como los escribe
 // el usuario) y se convierten con parseDecimal. No importar nada de servidor aquí.
@@ -8,7 +9,6 @@ export const INVOICE_TYPES = ['F1', 'F2'] as const
 export type InvoiceType = (typeof INVOICE_TYPES)[number]
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const DATE = /^\d{4}-\d{2}-\d{2}$/
 
 export const MAX_LINES = 200
 
@@ -62,7 +62,7 @@ const optionalUuid = z.string().nullable().refine((v) => v === null || UUID.test
 const optionalDate = z
   .string()
   .nullable()
-  .refine((v) => v === null || (DATE.test(v) && !Number.isNaN(Date.parse(v))), 'Fecha no válida.')
+  .refine((v) => v === null || isValidDateOnly(v), 'Fecha no válida.')
 
 const lineSchema = z.object({
   id: optionalUuid,
@@ -173,5 +173,5 @@ export const issueSchema = z.object({
   id: z.string().refine((v) => UUID.test(v), 'Factura no válida.'),
   issue_date: z
     .string()
-    .refine((v) => DATE.test(v) && !Number.isNaN(Date.parse(v)), 'Indica una fecha de emisión válida.'),
+    .refine((v) => isValidDateOnly(v), 'Indica una fecha de emisión válida.'),
 })

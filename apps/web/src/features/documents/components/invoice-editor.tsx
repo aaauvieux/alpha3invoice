@@ -7,6 +7,7 @@ import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { inputClass } from '@/components/ui/field'
 import { formatCurrency } from '@/lib/format'
+import { todayInMadrid } from '@/lib/dates'
 import { parseDecimal } from '@/lib/parse-decimal'
 import { deleteDraft, duplicateInvoice, issueInvoice, saveDraft, type CustomerHit, type DbTotals, type ProductHit } from '../actions'
 import { MAX_LINES, type InvoiceType } from '../schema'
@@ -50,13 +51,6 @@ type InvoiceEditorProps = {
   surchargeRates: RateOption[]
   serverTotals: ServerTotals | null
   initialSurcharge: boolean
-}
-
-const todayIso = () => {
-  const now = new Date()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${now.getFullYear()}-${month}-${day}`
 }
 
 let keySeed = 0
@@ -140,7 +134,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
 
   const issueRef = useRef<HTMLDialogElement>(null)
   const deleteRef = useRef<HTMLDialogElement>(null)
-  const [issueDate, setIssueDate] = useState(todayIso())
+  const [issueDate, setIssueDate] = useState(todayInMadrid())
   const [issueError, setIssueError] = useState<string | null>(null)
 
   const preview = useMemo(() => {

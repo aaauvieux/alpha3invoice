@@ -23,7 +23,8 @@ import {
   type EstadoFactura,
   type InvoiceFilters,
 } from '@/features/documents/queries'
-import { formatCurrency, formatDate } from '@/lib/format'
+import { formatCurrency } from '@/lib/format'
+import { formatDateOnly } from '@/lib/dates'
 import { getActiveTenant } from '@/lib/tenant'
 
 export const metadata = { title: 'Facturas · Alpha3Invoice' }
@@ -208,7 +209,7 @@ async function FacturasList({ searchParams }: { searchParams: SearchParams }) {
                         </Link>
                         {invoice.legacy_table ? <span className="ml-2 align-middle"><LegacyBadge /></span> : null}
                       </td>
-                      <td className="px-4 py-3 text-zinc-600">{invoice.issue_date ? formatDate(invoice.issue_date) : '—'}</td>
+                      <td className="px-4 py-3 text-zinc-600">{invoice.issue_date ? formatDateOnly(invoice.issue_date) : '—'}</td>
                       <td className="px-4 py-3 text-zinc-600">{customer}</td>
                       <td className="px-4 py-3 text-right tabular-nums text-zinc-700">{formatCurrency(Number(invoice.tax_base))}</td>
                       <td className="px-4 py-3 text-right tabular-nums text-zinc-700">{formatCurrency(Number(invoice.vat_total))}</td>

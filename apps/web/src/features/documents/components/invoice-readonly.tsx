@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { ChevronLeft, Download, FileText } from 'lucide-react'
 import { Card } from '@/components/ui/card'
-import { formatCurrency, formatDate } from '@/lib/format'
+import { formatCurrency } from '@/lib/format'
+import { formatDateOnly } from '@/lib/dates'
 import { DuplicateButton } from './duplicate-button'
 import { ShareDialog } from './share-dialog'
 import { LegacyBadge, StatusBadge, invoiceTypeLabel } from './status-badge'
@@ -89,7 +90,7 @@ export function InvoiceReadonly({
               {isLegacy ? <LegacyBadge /> : null}
             </div>
             <p className="text-sm text-zinc-500">
-              {invoiceTypeLabel(doc.invoice_type)} · Emitida el {doc.issue_date ? formatDate(doc.issue_date) : '—'}
+              {invoiceTypeLabel(doc.invoice_type)} · Emitida el {doc.issue_date ? formatDateOnly(doc.issue_date) : '—'}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -140,8 +141,8 @@ export function InvoiceReadonly({
             <Field label="Dirección" value={doc.customer_address} className="sm:col-span-2" />
             <Field label="Ciudad" value={[doc.customer_postal_code, doc.customer_city].filter(Boolean).join(' ') || null} />
             <Field label="Provincia y país" value={[doc.customer_province, doc.customer_country].filter(Boolean).join(', ') || null} />
-            <Field label="Fecha de operación" value={doc.operation_date ? formatDate(doc.operation_date) : null} />
-            <Field label="Vencimiento" value={doc.due_date ? formatDate(doc.due_date) : null} />
+            <Field label="Fecha de operación" value={doc.operation_date ? formatDateOnly(doc.operation_date) : null} />
+            <Field label="Vencimiento" value={doc.due_date ? formatDateOnly(doc.due_date) : null} />
           </dl>
         </Card>
 

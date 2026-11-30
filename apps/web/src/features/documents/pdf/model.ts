@@ -1,3 +1,5 @@
+import { formatDateOnly } from '../../../lib/dates'
+
 // Modelo de vista de la factura en PDF. Función pura: formatea todo lo que se imprime.
 // El componente de React-PDF sólo dibuja este modelo.
 
@@ -109,7 +111,6 @@ const HEX = /^#[0-9a-fA-F]{6}$/
 const currency = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
 const quantityFormat = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 3 })
 const percentFormat = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
-const dateFormat = new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: 'long', year: 'numeric' })
 
 export function money(value: number): string {
   return currency.format(value)
@@ -119,12 +120,6 @@ export function percent(value: number): string {
   return `${percentFormat.format(value)} %`
 }
 
-// Fecha YYYY-MM-DD en calendario local (sin desplazamiento por UTC).
-export function formatIsoDate(iso: string): string {
-  const [year, month, day] = iso.split('-').map(Number)
-  if (!year || !month || !day) return iso
-  return dateFormat.format(new Date(year, month - 1, day))
-}
 
 function nonEmpty(value: string | null | undefined): string | null {
   const trimmed = value?.trim()
@@ -191,9 +186,9 @@ export function buildInvoicePdfModel(
     title: isSimplified ? 'FACTURA SIMPLIFICADA' : 'FACTURA',
     numberLabel: isDraft || !document.full_number ? 'Borrador' : document.full_number,
     series: isDraft ? null : seriesOf(document.full_number),
-    issueDate: issueDate ? formatIsoDate(issueDate) : null,
-    operationDate: operationDate ? formatIsoDate(operationDate) : null,
-    dueDate: document.due_date ? formatIsoDate(document.due_date) : null,
+    issueDate: issueDate ? formatDateOnly(issueDate) : null,
+    operationDate: operationDate ? formatDateOnly(operationDate) : null,
+    dueDate: document.due_date ? formatDateOnly(document.due_date) : null,
     issuer: {
       name: tenant.legal_name,
       nif: tenant.nif,

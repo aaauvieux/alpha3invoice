@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildInvoicePdfModel, formatIsoDate, seriesOf, type PdfDocumentInput, type PdfTenantInput } from './model'
+import { formatDateOnly } from '../../../lib/dates'
+import { buildInvoicePdfModel, seriesOf, type PdfDocumentInput, type PdfTenantInput } from './model'
 
 const tenant: PdfTenantInput = {
   legal_name: 'Acme Servicios SL',
@@ -180,8 +181,8 @@ describe('buildInvoicePdfModel: logo y color', () => {
 })
 
 describe('helpers de fecha y serie', () => {
-  it('formatIsoDate no desplaza el día por zona horaria', () => {
-    expect(formatIsoDate('2026-01-01')).toBe('01 de enero de 2026')
+  it('formatDateOnly no desplaza el día por zona horaria', () => {
+    expect(formatDateOnly('2026-01-01')).toBe('01 de enero de 2026')
   })
 
   it('seriesOf extrae la parte antes del guion', () => {

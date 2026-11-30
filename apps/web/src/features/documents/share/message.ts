@@ -1,6 +1,7 @@
 // Mensaje y enlaces para compartir una factura. Funciones puras, sin dependencias de servidor.
 
-import { formatCurrency, formatDate } from '../../../lib/format'
+import { formatCurrency } from '../../../lib/format'
+import { formatTimestamp } from '../../../lib/dates'
 
 export type ShareMessageInput = {
   customerName: string | null
@@ -20,7 +21,7 @@ function plainSpaces(text: string): string {
 // Texto del mensaje. Los nombres vacíos se omiten sin dejar espacios raros.
 export function buildShareMessage(input: ShareMessageInput): string {
   const greeting = input.customerName?.trim() ? `Hola ${input.customerName.trim()},` : 'Hola,'
-  const validity = input.expiresAt ? ` (disponible hasta ${formatDate(input.expiresAt)})` : ''
+  const validity = input.expiresAt ? ` (disponible hasta ${formatTimestamp(input.expiresAt)})` : ''
   return [
     greeting,
     `te envío la factura ${input.fullNumber} por importe de ${plainSpaces(formatCurrency(input.total))}.`,
