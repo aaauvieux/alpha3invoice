@@ -34,11 +34,14 @@ type AppShellProps = {
   activeId: string
   // Estado inicial del menú lateral (cookie leída en el servidor: sin salto de diseño).
   initialCollapsed: boolean
+  // Gastos pendientes de revisar: se muestran como badge junto a "Gastos".
+  pendingExpenses: number
   children: ReactNode
 }
 
-export function AppShell({ companyName, email, companies, activeId, initialCollapsed, children }: AppShellProps) {
+export function AppShell({ companyName, email, companies, activeId, initialCollapsed, pendingExpenses, children }: AppShellProps) {
   const pathname = usePathname()
+  const badges: Record<string, number> = { '/gastos': pendingExpenses }
   const [collapsed, setCollapsed] = useState(initialCollapsed)
   const toggleCollapsed = () =>
     setCollapsed((value) => {
@@ -74,6 +77,7 @@ export function AppShell({ companyName, email, companies, activeId, initialColla
           sections={NAV_SECTIONS}
           pathname={pathname}
           collapsed={collapsed}
+          badges={badges}
           onNavigate={() => undefined}
           footer={
             <Button
@@ -94,7 +98,7 @@ export function AppShell({ companyName, email, companies, activeId, initialColla
           <SheetHeader className="sr-only">
             <SheetTitle>Menú principal</SheetTitle>
           </SheetHeader>
-          <SidebarNav sections={NAV_SECTIONS} pathname={pathname} collapsed={false} onNavigate={() => setDrawerOpen(false)} />
+          <SidebarNav sections={NAV_SECTIONS} pathname={pathname} collapsed={false} badges={badges} onNavigate={() => setDrawerOpen(false)} />
         </SheetContent>
       </Sheet>
 
@@ -192,10 +196,12 @@ type SidebarNavProps = {
   collapsed: boolean
   onNavigate: () => void
   footer?: ReactNode
+  // Contador por ruta (p. ej. gastos pendientes). Sin contador o con 0 no se muestra.
+  badges?: Record<string, number>
 }
 
 // Navegación lateral. En modo colapsado sólo se ven iconos, cada uno con tooltip.
-function SidebarNav({ sections, pathname, collapsed, onNavigate, footer }: SidebarNavProps) {
+function SidebarNav({ sections, pathname, collapsed, onNavigate, footer, badges }: SidebarNavProps) {
   return (
     <div className="flex h-full flex-col">
       <div className={cn('flex h-14 shrink-0 items-center gap-2.5 px-4', collapsed && 'justify-center px-0')}>
@@ -212,6 +218,7 @@ function SidebarNav({ sections, pathname, collapsed, onNavigate, footer }: Sideb
             {section.items.map((item) => {
               const active = isActivePath(pathname, item.href)
               const Icon = item.icon
+              const badgeCount = badges?.[item.href] ?? 0
               const link = (
                 <Link
                   href={item.href}
@@ -229,6 +236,15 @@ function SidebarNav({ sections, pathname, collapsed, onNavigate, footer }: Sideb
                   ) : null}
                   <Icon aria-hidden />
                   {collapsed ? null : item.label}
+                  {badgeCount > 0 ? (
+                    collapsed ? (
+                      <span aria-hidden className="absolute right-1.5 top-1.5 size-2 rounded-full bg-amber-400" />
+                    ) : (
+                      <span className="num ml-auto rounded-full bg-amber-400 px-1.5 text-xs font-semibold text-slate-900" aria-label={`${badgeCount} pendientes`}>
+                        {badgeCount}
+                      </span>
+                    )
+                  ) : null}
                 </Link>
               )
               if (!collapsed) return <div key={item.href}>{link}</div>

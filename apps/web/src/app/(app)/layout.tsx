@@ -3,6 +3,7 @@ import { connection } from 'next/server'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { AppShell } from '@/features/app-shell/components/app-shell'
+import { countPendingExpenses } from '@/features/expenses/queries'
 import { SIDEBAR_COOKIE } from '@/lib/sidebar'
 import { createClient } from '@/lib/supabase/server'
 import { getActiveTenant, getMemberships } from '@/lib/tenant'
@@ -21,7 +22,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
   const active = await getActiveTenant()
   if (!active) redirect('/')
 
-  const [memberships, supabase] = await Promise.all([getMemberships(), createClient()])
+  const [memberships, supabase, pendingExpenses] = await Promise.all([getMemberships(), createClient(), countPendingExpenses(active.tenant.id)])
   const { data: userData } = await supabase.auth.getUser()
   const initialCollapsed = (await cookies()).get(SIDEBAR_COOKIE)?.value === '1'
 
@@ -32,6 +33,7 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
       companies={memberships.map((m) => ({ id: m.tenant.id, legalName: m.tenant.legal_name, nif: m.tenant.nif }))}
       activeId={active.tenant.id}
       initialCollapsed={initialCollapsed}
+      pendingExpenses={pendingExpenses}
     >
       {children}
     </AppShell>

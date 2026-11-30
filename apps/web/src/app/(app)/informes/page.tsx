@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ChartColumn, Clock, FileSpreadsheet, Wallet } from 'lucide-react'
+import { ChartColumn, Clock, CreditCard, FileSpreadsheet, FileText, Wallet } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { PageHeader } from '@/components/page-header'
 
@@ -21,7 +21,9 @@ const REPORTS: Report[] = [
   },
   { title: 'Facturación', description: 'Ventas por periodo, cliente y tipo de documento.', icon: ChartColumn, href: '/informes/facturacion' },
   { title: 'Cobros', description: 'Cobros registrados por medio de pago y periodo.', icon: Wallet, href: '/informes/cobros' },
-  { title: 'IVA trimestral', description: 'Repercutido, retenciones y libro registro para la declaración.', icon: FileSpreadsheet, href: '/informes/iva' },
+  { title: 'IVA trimestral', description: 'Repercutido, soportado, retenciones y libro registro para la declaración.', icon: FileSpreadsheet, href: '/informes/iva' },
+  { title: 'Gastos', description: 'Gastos confirmados por categoría, proveedor y mes.', icon: CreditCard, href: '/informes/gastos' },
+  { title: 'Facturas recibidas', description: 'Libro de facturas de proveedor, con base por tipo de IVA.', icon: FileText, href: '/informes/gastos/libro' },
 ]
 
 // Índice de informes. Los que aún no están disponibles se muestran desactivados.

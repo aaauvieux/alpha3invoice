@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import {
+  Banknote,
   Building2,
   ChartColumn,
   CreditCard,
@@ -33,13 +34,16 @@ export const NAV_SECTIONS: NavSection[] = [
   },
   {
     title: 'Compras',
-    items: [{ href: '/gastos', label: 'Gastos', icon: CreditCard }],
+    items: [
+      { href: '/proveedores', label: 'Proveedores', icon: Building2 },
+      { href: '/gastos', label: 'Gastos', icon: CreditCard },
+      { href: '/pagos', label: 'Pagos', icon: Banknote },
+    ],
   },
   {
     title: 'Contactos',
     items: [
       { href: '/clientes', label: 'Clientes', icon: Users },
-      { href: '/proveedores', label: 'Proveedores', icon: Building2 },
     ],
   },
   {

@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { AlertCircle, CheckCircle2, Info } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Info, TriangleAlert } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-type Tone = 'error' | 'success' | 'info'
+type Tone = 'error' | 'success' | 'info' | 'warning'
 
 const TONES: Record<Tone, { box: string; icon: typeof Info }> = {
   error: { box: 'border-destructive/30 bg-destructive/10 text-destructive dark:text-red-300', icon: AlertCircle },
@@ -11,6 +11,10 @@ const TONES: Record<Tone, { box: string; icon: typeof Info }> = {
     icon: CheckCircle2,
   },
   info: { box: 'border-border bg-muted text-foreground', icon: Info },
+  warning: {
+    box: 'border-amber-500/40 bg-amber-50 text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200',
+    icon: TriangleAlert,
+  },
 }
 
 // Aviso en línea (no toast). Errores con role="alert"; el resto con role="status".

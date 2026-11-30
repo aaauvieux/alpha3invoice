@@ -1,9 +1,8 @@
 import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
-import { Download, FileText, Receipt } from 'lucide-react'
+import { Download, FileText } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
-import { Card } from '@/components/ui/card'
 import { Amount, DataTable, SummaryGrid } from '@/components/data-table'
 import { formatCurrency } from '@/lib/format'
 import { formatDateOnly, todayInMadrid } from '@/lib/dates'
@@ -16,6 +15,8 @@ import { ReportFilterBar, yearOptions } from '@/features/reports/components/repo
 import { PrintButton } from '@/features/reports/components/print-button'
 import { ReportShell, ReportSkeleton, Section } from '@/features/reports/components/report-shell'
 import { getSalesFacts, getVatFacts } from '@/features/reports/queries'
+import { getInputVatFacts } from '@/features/reports/expense-queries'
+import { inputVatByRate, inputVatTotal, vatPosition } from '@/features/reports/input-vat'
 import { REPORT_PERIODS, type ReportPeriod } from '@/features/reports/range'
 
 export const metadata = { title: 'IVA trimestral · Informes · Alpha3Invoice' }
@@ -51,8 +52,11 @@ async function Iva({ searchParams }: { searchParams: SearchParams }) {
 
   const tenantId = active.tenant.id
   const scope = { range: filters.range, includeLegacy: filters.includeLegacy }
-  const [vat, sales] = await Promise.all([getVatFacts(tenantId, scope), getSalesFacts(tenantId, scope)])
+  const [vat, sales, inputFacts] = await Promise.all([getVatFacts(tenantId, scope), getSalesFacts(tenantId, scope), getInputVatFacts(tenantId, filters.range)])
   const summary = vatSummary(vat)
+  const inputByRate = inputVatByRate(inputFacts)
+  const soportado = inputVatTotal(inputFacts)
+  const position = vatPosition(summary.totals.vat, soportado)
   const irpf = irpfByCustomer(sales)
   const irpfTotal = sumMoney(irpf.map((row) => row.irpf))
   const book = vatBook(vat, sales)
@@ -167,12 +171,37 @@ async function Iva({ searchParams }: { searchParams: SearchParams }) {
           />
         </Section>
 
-        <Section title="IVA soportado">
-          <Card className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
-            <Receipt className="size-6 text-muted-foreground" aria-hidden />
-            <p className="text-sm font-medium text-foreground">Disponible cuando se active el módulo de Gastos</p>
-            <p className="max-w-sm text-xs text-muted-foreground">Aquí aparecerá el IVA de tus compras para calcular la liquidación.</p>
-          </Card>
+        <Section title="IVA soportado" note="Gastos confirmados con IVA deducible del trimestre.">
+          <DataTable
+            caption="IVA soportado deducible por tipo"
+            columns={[
+              { key: 'rate', header: 'Tipo IVA' },
+              { key: 'base', header: 'Base', align: 'right' },
+              { key: 'vat', header: 'Cuota IVA', align: 'right' },
+            ]}
+            rows={inputByRate.map((row) => ({
+              id: String(row.rate),
+              primary: `${row.rate.toLocaleString('es-ES')} %`,
+              cells: { base: <Amount value={row.base} />, vat: <Amount value={row.vat} /> },
+              mobile: { subtitle: `Base ${formatCurrency(row.base)}`, amount: <Amount value={row.vat} /> },
+            }))}
+            summary={
+              <SummaryGrid
+                items={[
+                  { label: 'IVA repercutido', value: formatCurrency(summary.totals.vat) },
+                  { label: 'IVA soportado', value: formatCurrency(soportado) },
+                  {
+                    label: position.direction === 'compensar' ? 'A compensar' : position.direction === 'ingresar' ? 'A ingresar' : 'Resultado',
+                    value: position.direction === 'cero' ? formatCurrency(0) : formatCurrency(position.amount),
+                  },
+                ]}
+              />
+            }
+            empty={<p className="p-6 text-center text-sm text-muted-foreground">No hay gastos con IVA deducible en este trimestre.</p>}
+          />
+          <p className="text-xs text-muted-foreground">
+            Repercutido menos soportado deducible. Si el resultado es “a compensar”, se resta en el periodo siguiente.
+          </p>
         </Section>
       </div>
 

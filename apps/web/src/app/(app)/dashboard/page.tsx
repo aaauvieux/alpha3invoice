@@ -1,4 +1,4 @@
-import { Suspense } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
@@ -14,6 +14,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { RevenueChart } from '@/features/dashboard/components/revenue-chart'
 import { changeRatio } from '@/features/dashboard/math'
 import { getDashboardData, type DashboardData } from '@/features/dashboard/queries'
+import { getExpenseMonthKpi } from '@/features/expenses/month-kpi'
+import { getPayablesKpi } from '@/features/supplier-payments/payables-kpi'
 import { StatusBadge } from '@/features/documents/components/status-badge'
 import { PaymentBadge } from '@/features/payments/components/payment-badge'
 import { AgingBar } from '@/features/statements/components/aging-bar'
@@ -61,7 +63,11 @@ async function Dashboard() {
 
   const now = new Date()
   const todayYmd = todayInMadrid(now)
-  const data = await getDashboardData(active.tenant.id, todayYmd)
+  const [data, expenses, payables] = await Promise.all([
+    getDashboardData(active.tenant.id, todayYmd),
+    getExpenseMonthKpi(active.tenant.id, todayYmd),
+    getPayablesKpi(active.tenant.id, todayYmd),
+  ])
   const monthLabel = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric', timeZone: 'Europe/Madrid' }).format(now)
   const hasAnyInvoice = data.series.some((point) => point.total > 0) || data.recent.length > 0
 
@@ -69,12 +75,13 @@ async function Dashboard() {
   const billedTrend = trendOf(data.thisMonth.total, data.previousMonth.total)
   const countTrend = trendOf(data.thisMonth.count, data.previousMonth.count)
   const ticketTrend = trendOf(ticket(data.thisMonth), ticket(data.previousMonth))
+  const expensesTrend = trendOf(expenses.thisMonth.total, expenses.previousMonth.total)
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <Hero companyName={active.tenant.legal_name} greeting={greetingFor(now)} monthLabel={monthLabel} />
 
-      <section aria-label="Indicadores clave" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-6">
+      <section aria-label="Indicadores clave" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           label="Facturado este mes"
           value={formatCurrency(data.thisMonth.total)}
@@ -107,6 +114,44 @@ async function Dashboard() {
           value={formatCurrency(data.openQuotes.total)}
           icon={FileText}
           hint={data.openQuotes.count === 1 ? "1 presupuesto pendiente de respuesta" : `${count.format(data.openQuotes.count)} presupuestos pendientes de respuesta`}
+        />
+        <KpiCard
+          label="Gastos del mes"
+          value={formatCurrency(expenses.thisMonth.total)}
+          icon={Receipt}
+          trend={expensesTrend}
+          hint={
+            <span className="flex flex-wrap items-center gap-2">
+              <span>Solo gastos confirmados</span>
+              {expenses.pending > 0 ? (
+                <Link
+                  href="/gastos?tab=pendientes"
+                  className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900 hover:underline dark:bg-amber-400/15 dark:text-amber-200"
+                >
+                  {expenses.pending === 1 ? '1 pendiente de revisar' : `${count.format(expenses.pending)} pendientes de revisar`}
+                </Link>
+              ) : null}
+            </span>
+          }
+        />
+        <KpiCard
+          label="Pendiente de pago"
+          value={formatCurrency(payables.pending)}
+          icon={Clock}
+          tone={payables.overdueCount > 0 ? 'red' : 'amber'}
+          hint={
+            <span className="flex flex-wrap items-center gap-2">
+              <span>{payables.count === 1 ? '1 factura con saldo' : `${count.format(payables.count)} facturas con saldo`}</span>
+              {payables.overdueCount > 0 ? (
+                <span className="rounded-full bg-red-50 px-2 py-0.5 font-medium text-red-800 dark:bg-red-400/15 dark:text-red-200">
+                  {payables.overdueCount === 1 ? '1 vencida' : `${count.format(payables.overdueCount)} vencidas`}
+                </span>
+              ) : null}
+              <Link href="/pagos/nuevo" className="font-medium text-foreground underline-offset-4 hover:underline">
+                Registrar pago
+              </Link>
+            </span>
+          }
         />
       </section>
 
@@ -199,7 +244,7 @@ function KpiCard({
   value: string
   icon: typeof FileText
   trend?: Trend
-  hint?: string
+  hint?: ReactNode
   tone?: 'brand' | 'amber' | 'red'
 }) {
   const TrendIcon = trend?.up === false ? ArrowDownRight : ArrowUpRight

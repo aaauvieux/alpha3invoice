@@ -694,6 +694,44 @@ export type Database = {
           },
         ]
       }
+      expense_categories: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          name: string
+          position: number
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name: string
+          position?: number
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name?: string
+          position?: number
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expense_categories_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       expense_tax_lines: {
         Row: {
           base: number
@@ -736,8 +774,22 @@ export type Database = {
             foreignKeyName: "expense_tax_lines_expense_id_fkey"
             columns: ["expense_id"]
             isOneToOne: false
+            referencedRelation: "expense_balances"
+            referencedColumns: ["expense_id"]
+          },
+          {
+            foreignKeyName: "expense_tax_lines_expense_id_fkey"
+            columns: ["expense_id"]
+            isOneToOne: false
             referencedRelation: "expenses"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expense_tax_lines_expense_id_fkey"
+            columns: ["expense_id"]
+            isOneToOne: false
+            referencedRelation: "input_vat_facts"
+            referencedColumns: ["expense_id"]
           },
           {
             foreignKeyName: "expense_tax_lines_tenant_id_fkey"
@@ -750,16 +802,23 @@ export type Database = {
       }
       expenses: {
         Row: {
+          ai_extraction: Json | null
+          ai_warnings: string[] | null
           attachment_path: string | null
+          category_id: string | null
+          confirmed_at: string | null
+          confirmed_by: string | null
           created_at: string
           created_by: string | null
           description: string | null
+          due_date: string | null
           id: string
-          invoice_number: string
+          invoice_number: string | null
           irpf_amount: number
           irpf_rate: number
-          issue_date: string
+          issue_date: string | null
           legacy_id: number | null
+          operation_date: string | null
           project_id: string | null
           source: string
           status: string
@@ -771,19 +830,27 @@ export type Database = {
           tenant_id: string
           total: number
           updated_at: string
+          vat_deductible: boolean
           vat_total: number
         }
         Insert: {
+          ai_extraction?: Json | null
+          ai_warnings?: string[] | null
           attachment_path?: string | null
+          category_id?: string | null
+          confirmed_at?: string | null
+          confirmed_by?: string | null
           created_at?: string
           created_by?: string | null
           description?: string | null
+          due_date?: string | null
           id?: string
-          invoice_number: string
+          invoice_number?: string | null
           irpf_amount?: number
           irpf_rate?: number
-          issue_date: string
+          issue_date?: string | null
           legacy_id?: number | null
+          operation_date?: string | null
           project_id?: string | null
           source?: string
           status?: string
@@ -795,19 +862,27 @@ export type Database = {
           tenant_id: string
           total?: number
           updated_at?: string
+          vat_deductible?: boolean
           vat_total?: number
         }
         Update: {
+          ai_extraction?: Json | null
+          ai_warnings?: string[] | null
           attachment_path?: string | null
+          category_id?: string | null
+          confirmed_at?: string | null
+          confirmed_by?: string | null
           created_at?: string
           created_by?: string | null
           description?: string | null
+          due_date?: string | null
           id?: string
-          invoice_number?: string
+          invoice_number?: string | null
           irpf_amount?: number
           irpf_rate?: number
-          issue_date?: string
+          issue_date?: string | null
           legacy_id?: number | null
+          operation_date?: string | null
           project_id?: string | null
           source?: string
           status?: string
@@ -819,15 +894,30 @@ export type Database = {
           tenant_id?: string
           total?: number
           updated_at?: string
+          vat_deductible?: boolean
           vat_total?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "expenses_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "expense_categories"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "expenses_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "supplier_balances"
+            referencedColumns: ["supplier_id"]
           },
           {
             foreignKeyName: "expenses_supplier_id_fkey"
@@ -1197,6 +1287,13 @@ export type Database = {
             foreignKeyName: "products_supplier_id_fkey"
             columns: ["supplier_id"]
             isOneToOne: false
+            referencedRelation: "supplier_balances"
+            referencedColumns: ["supplier_id"]
+          },
+          {
+            foreignKeyName: "products_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
             referencedRelation: "suppliers"
             referencedColumns: ["id"]
           },
@@ -1509,6 +1606,168 @@ export type Database = {
           },
         ]
       }
+      supplier_payment_allocations: {
+        Row: {
+          amount: number
+          created_at: string
+          expense_id: string
+          id: string
+          payment_id: string
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          expense_id: string
+          id?: string
+          payment_id: string
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          expense_id?: string
+          id?: string
+          payment_id?: string
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplier_payment_allocations_expense_id_fkey"
+            columns: ["expense_id"]
+            isOneToOne: false
+            referencedRelation: "expense_balances"
+            referencedColumns: ["expense_id"]
+          },
+          {
+            foreignKeyName: "supplier_payment_allocations_expense_id_fkey"
+            columns: ["expense_id"]
+            isOneToOne: false
+            referencedRelation: "expenses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_payment_allocations_expense_id_fkey"
+            columns: ["expense_id"]
+            isOneToOne: false
+            referencedRelation: "input_vat_facts"
+            referencedColumns: ["expense_id"]
+          },
+          {
+            foreignKeyName: "supplier_payment_allocations_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "supplier_payment_summaries"
+            referencedColumns: ["payment_id"]
+          },
+          {
+            foreignKeyName: "supplier_payment_allocations_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "supplier_payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_payment_allocations_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      supplier_payments: {
+        Row: {
+          amount: number
+          cancel_reason: string | null
+          cancelled_at: string | null
+          created_at: string
+          created_by: string | null
+          full_number: string | null
+          id: string
+          method: string
+          notes: string | null
+          number: number | null
+          payment_date: string
+          reference: string | null
+          series_id: string | null
+          status: string
+          supplier_id: string
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          amount: number
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          full_number?: string | null
+          id?: string
+          method?: string
+          notes?: string | null
+          number?: number | null
+          payment_date?: string
+          reference?: string | null
+          series_id?: string | null
+          status?: string
+          supplier_id: string
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          full_number?: string | null
+          id?: string
+          method?: string
+          notes?: string | null
+          number?: number | null
+          payment_date?: string
+          reference?: string | null
+          series_id?: string | null
+          status?: string
+          supplier_id?: string
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplier_payments_series_id_fkey"
+            columns: ["series_id"]
+            isOneToOne: false
+            referencedRelation: "document_series"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_payments_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "supplier_balances"
+            referencedColumns: ["supplier_id"]
+          },
+          {
+            foreignKeyName: "supplier_payments_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_payments_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       suppliers: {
         Row: {
           active: boolean
@@ -1518,11 +1777,13 @@ export type Database = {
           country_code: string
           created_at: string
           email: string | null
+          iban: string | null
           id: string
           legacy_id: number | null
           legal_name: string
           nif: string | null
           notes: string | null
+          payment_terms_days: number | null
           phone: string | null
           postal_code: string | null
           province: string | null
@@ -1537,11 +1798,13 @@ export type Database = {
           country_code?: string
           created_at?: string
           email?: string | null
+          iban?: string | null
           id?: string
           legacy_id?: number | null
           legal_name: string
           nif?: string | null
           notes?: string | null
+          payment_terms_days?: number | null
           phone?: string | null
           postal_code?: string | null
           province?: string | null
@@ -1556,11 +1819,13 @@ export type Database = {
           country_code?: string
           created_at?: string
           email?: string | null
+          iban?: string | null
           id?: string
           legacy_id?: number | null
           legal_name?: string
           nif?: string | null
           notes?: string | null
+          payment_terms_days?: number | null
           phone?: string | null
           postal_code?: string | null
           province?: string | null
@@ -2074,6 +2339,98 @@ export type Database = {
           },
         ]
       }
+      expense_balances: {
+        Row: {
+          balance: number | null
+          due_date: string | null
+          expense_id: string | null
+          invoice_number: string | null
+          issue_date: string | null
+          paid: number | null
+          payment_status: string | null
+          supplier_id: string | null
+          supplier_name: string | null
+          tenant_id: string | null
+          total: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expenses_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "supplier_balances"
+            referencedColumns: ["supplier_id"]
+          },
+          {
+            foreignKeyName: "expenses_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      input_vat_facts: {
+        Row: {
+          base: number | null
+          category_id: string | null
+          expense_id: string | null
+          invoice_number: string | null
+          irpf_amount: number | null
+          issue_date: string | null
+          line_id: string | null
+          month: number | null
+          quarter: number | null
+          supplier_id: string | null
+          supplier_name: string | null
+          supplier_nif: string | null
+          surcharge_amount: number | null
+          surcharge_rate: number | null
+          tenant_id: string | null
+          total: number | null
+          vat_amount: number | null
+          vat_deductible: boolean | null
+          vat_rate: number | null
+          year: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expenses_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "expense_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "supplier_balances"
+            referencedColumns: ["supplier_id"]
+          },
+          {
+            foreignKeyName: "expenses_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "expenses_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payment_summaries: {
         Row: {
           amount: number | null
@@ -2274,6 +2631,68 @@ export type Database = {
           },
         ]
       }
+      supplier_balances: {
+        Row: {
+          active: boolean | null
+          balance: number | null
+          invoiced: number | null
+          last_expense_date: string | null
+          last_payment_date: string | null
+          legal_name: string | null
+          nif: string | null
+          overdue: number | null
+          paid: number | null
+          supplier_id: string | null
+          tenant_id: string | null
+          unapplied: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "suppliers_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      supplier_payment_summaries: {
+        Row: {
+          amount: number | null
+          applied: number | null
+          full_number: string | null
+          method: string | null
+          payment_date: string | null
+          payment_id: string | null
+          status: string | null
+          supplier_id: string | null
+          tenant_id: string | null
+          unapplied: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "supplier_payments_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "supplier_balances"
+            referencedColumns: ["supplier_id"]
+          },
+          {
+            foreignKeyName: "supplier_payments_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "supplier_payments_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       vat_facts: {
         Row: {
           base: number | null
@@ -2326,6 +2745,75 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "payments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      cancel_supplier_payment: {
+        Args: { p_payment_id: string; p_reason: string }
+        Returns: {
+          amount: number
+          cancel_reason: string | null
+          cancelled_at: string | null
+          created_at: string
+          created_by: string | null
+          full_number: string | null
+          id: string
+          method: string
+          notes: string | null
+          number: number | null
+          payment_date: string
+          reference: string | null
+          series_id: string | null
+          status: string
+          supplier_id: string
+          tenant_id: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "supplier_payments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      confirm_expense: {
+        Args: { p_expense_id: string }
+        Returns: {
+          ai_extraction: Json | null
+          ai_warnings: string[] | null
+          attachment_path: string | null
+          category_id: string | null
+          confirmed_at: string | null
+          confirmed_by: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          due_date: string | null
+          id: string
+          invoice_number: string | null
+          irpf_amount: number
+          irpf_rate: number
+          issue_date: string | null
+          legacy_id: number | null
+          operation_date: string | null
+          project_id: string | null
+          source: string
+          status: string
+          supplier_id: string | null
+          supplier_name: string | null
+          supplier_nif: string | null
+          surcharge_total: number
+          tax_base: number
+          tenant_id: string
+          total: number
+          updated_at: string
+          vat_deductible: boolean
+          vat_total: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "expenses"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -2446,6 +2934,99 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      register_supplier_payment: {
+        Args: {
+          p_allocations?: Json
+          p_amount: number
+          p_method: string
+          p_notes?: string
+          p_payment_date: string
+          p_reference?: string
+          p_supplier: string
+          p_tenant: string
+        }
+        Returns: {
+          amount: number
+          cancel_reason: string | null
+          cancelled_at: string | null
+          created_at: string
+          created_by: string | null
+          full_number: string | null
+          id: string
+          method: string
+          notes: string | null
+          number: number | null
+          payment_date: string
+          reference: string | null
+          series_id: string | null
+          status: string
+          supplier_id: string
+          tenant_id: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "supplier_payments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      reopen_expense: {
+        Args: { p_expense_id: string }
+        Returns: {
+          ai_extraction: Json | null
+          ai_warnings: string[] | null
+          attachment_path: string | null
+          category_id: string | null
+          confirmed_at: string | null
+          confirmed_by: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          due_date: string | null
+          id: string
+          invoice_number: string | null
+          irpf_amount: number
+          irpf_rate: number
+          issue_date: string | null
+          legacy_id: number | null
+          operation_date: string | null
+          project_id: string | null
+          source: string
+          status: string
+          supplier_id: string | null
+          supplier_name: string | null
+          supplier_nif: string | null
+          surcharge_total: number
+          tax_base: number
+          tenant_id: string
+          total: number
+          updated_at: string
+          vat_deductible: boolean
+          vat_total: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "expenses"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      supplier_statement: {
+        Args: { p_from?: string; p_supplier: string; p_to?: string }
+        Returns: {
+          balance: number
+          description: string
+          expense_id: string
+          invoice_amount: number
+          movement_date: string
+          number: string
+          payment_amount: number
+          payment_id: string
+          row_type: string
+          sort_key: number
+        }[]
       }
     }
     Enums: {

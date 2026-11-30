@@ -7,6 +7,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 const SETTINGS_TABS = [
   { href: '/configuracion/empresa', label: 'Empresa' },
   { href: '/configuracion/documentos', label: 'Documentos' },
+  { href: '/configuracion/gastos', label: 'Gastos' },
   { href: '/configuracion/usuarios', label: 'Usuarios' },
 ] as const
 

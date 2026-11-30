@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionFeedback } from '@/lib/action-feedback'
+import Link from 'next/link'
 import { useActionState, useRef, useState } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Field, SelectField, SwitchField, TextareaField } from '@/components/ui/field'
@@ -111,17 +112,20 @@ export function ProductForm({ mode, id, defaults, categories, suppliers, vatRate
           {isNewCategory ? (
             <Field id="new_category_name" label="Nombre de la nueva categoría" required errors={errors('new_category_name')} defaultValue={value('new_category_name')} />
           ) : null}
-          {suppliers.length > 0 ? (
-            <SelectField
-              id="supplier_id"
-              name="supplier_id"
-              label="Proveedor"
-              defaultValue={value('supplier_id')}
-              errors={errors('supplier_id')}
-              className="sm:col-span-2"
-              options={[{ value: '', label: 'Sin proveedor' }, ...suppliers.map((supplier) => ({ value: supplier.id, label: supplier.legal_name }))]}
-            />
-          ) : null}
+          <SelectField
+            id="supplier_id"
+            name="supplier_id"
+            label="Proveedor"
+            defaultValue={value('supplier_id')}
+            errors={errors('supplier_id')}
+            className="sm:col-span-2"
+            hint={
+              <span>
+                ¿No aparece? <Link href="/proveedores/nuevo" className="underline underline-offset-4 hover:text-foreground">Nuevo proveedor</Link>
+              </span>
+            }
+            options={[{ value: '', label: 'Sin proveedor' }, ...suppliers.map((supplier) => ({ value: supplier.id, label: supplier.legal_name }))]}
+          />
         </div>
       </FormSection>
 
