@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useState, type ReactNode } from 'react'
 import { ArrowLeftRight, ChevronsLeft, ChevronsRight, Menu, X } from 'lucide-react'
 import { signOut } from '@/features/auth/actions'
-import { NAV_SECTIONS, findNavLabel, isNavItemActive, type NavSection } from '../nav'
+import { NAV_SECTIONS, findNavLabel, isActivePath, type NavSection } from '../nav'
 
 type AppShellProps = {
   companyName: string
@@ -136,7 +136,7 @@ function SidebarContent({
               <p className="px-2.5 pb-1 text-xs font-medium text-zinc-500">{section.title}</p>
             ) : null}
             {section.items.map((item) => {
-              const active = isNavItemActive(pathname, item)
+              const active = isActivePath(pathname, item.href)
               const Icon = item.icon
               return (
                 <Link

@@ -3,7 +3,6 @@ import {
   Building2,
   ChartColumn,
   CreditCard,
-  FileCog,
   FileText,
   FolderKanban,
   LayoutDashboard,
@@ -15,8 +14,7 @@ import {
   Wallet,
 } from 'lucide-react'
 
-// exact: sólo activo en la ruta exacta (evita que el índice de Configuración quede activo en sus subrutas).
-export type NavItem = { href: string; label: string; icon: LucideIcon; exact?: boolean }
+export type NavItem = { href: string; label: string; icon: LucideIcon }
 export type NavSection = { title: string | null; items: NavItem[] }
 
 export const NAV_SECTIONS: NavSection[] = [
@@ -58,24 +56,18 @@ export const NAV_SECTIONS: NavSection[] = [
   },
   {
     title: 'Configuración',
-    items: [
-      { href: '/configuracion', label: 'Configuración', icon: Settings, exact: true },
-      { href: '/configuracion/documentos', label: 'Documentos', icon: FileCog },
-    ],
+    items: [{ href: '/configuracion', label: 'Configuración', icon: Settings }],
   },
 ]
 
+// Coincide con la ruta y con cualquier subruta (/configuracion/*).
 export function isActivePath(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`)
 }
 
-export function isNavItemActive(pathname: string, item: NavItem): boolean {
-  return item.exact ? pathname === item.href : isActivePath(pathname, item.href)
-}
-
 export function findNavLabel(pathname: string): string | null {
   for (const section of NAV_SECTIONS) {
-    const item = section.items.find((i) => isNavItemActive(pathname, i))
+    const item = section.items.find((i) => isActivePath(pathname, i.href))
     if (item) return item.label
   }
   return null

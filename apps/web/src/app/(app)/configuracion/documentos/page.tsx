@@ -2,7 +2,6 @@ import { Suspense } from 'react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
-import { ChevronLeft } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { BackgroundSection, LogoSection, type ImageKind } from '@/features/branding/components/image-sections'
 import { CreditNoteToggleForm, DefaultVatForm } from '@/features/branding/components/settings-forms'
@@ -65,13 +64,9 @@ async function Documentos({ searchParams }: { searchParams: SearchParams }) {
   const rates = vatRates.map((rate) => ({ label: rate.label, rate: Number(rate.rate) }))
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="space-y-6">
       <div className="space-y-2">
-        <Link href="/configuracion" className="inline-flex items-center gap-1 text-sm text-zinc-600 hover:text-zinc-900">
-          <ChevronLeft className="size-4" aria-hidden />
-          Configuración
-        </Link>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Documentos</h1>
+        <h2 className="text-lg font-semibold tracking-tight text-zinc-900">Documentos</h2>
         <p className="text-sm text-zinc-500">
           Plantillas de PDF por tipo de documento. Las facturas ya emitidas conservan el PDF que se generó al emitirlas.
         </p>
