@@ -18,9 +18,9 @@ const REPORTS: Report[] = [
     icon: Clock,
     href: '/informes/antiguedad',
   },
-  { title: 'Facturación', description: 'Ventas por periodo, cliente y tipo de documento.', icon: ChartColumn },
-  { title: 'Cobros', description: 'Cobros registrados por medio de pago y periodo.', icon: Wallet },
-  { title: 'IVA trimestral', description: 'Repercutido y soportado para la declaración.', icon: FileSpreadsheet },
+  { title: 'Facturación', description: 'Ventas por periodo, cliente y tipo de documento.', icon: ChartColumn, href: '/informes/facturacion' },
+  { title: 'Cobros', description: 'Cobros registrados por medio de pago y periodo.', icon: Wallet, href: '/informes/cobros' },
+  { title: 'IVA trimestral', description: 'Repercutido, retenciones y libro registro para la declaración.', icon: FileSpreadsheet, href: '/informes/iva' },
 ]
 
 // Índice de informes. Los que aún no están disponibles se muestran desactivados.

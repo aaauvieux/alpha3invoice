@@ -115,6 +115,11 @@ async function Dashboard() {
           <CardHeader>
             <CardTitle>Facturación últimos 12 meses</CardTitle>
             <CardDescription>Facturas emitidas por mes de expedición</CardDescription>
+            <CardAction>
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/informes">Ver informes</Link>
+              </Button>
+            </CardAction>
           </CardHeader>
           <CardContent>
             {hasAnyInvoice ? (

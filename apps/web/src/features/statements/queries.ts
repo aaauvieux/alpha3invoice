@@ -1,24 +1,8 @@
 import 'server-only'
 import { createClient } from '@/lib/supabase/server'
+import { fetchAll } from '@/lib/supabase/fetch-all'
 import type { AgingRow } from './aging'
 import type { StatementOverdueRow, StatementRpcRow } from './statement'
-
-type PageResult<T> = { data: T[] | null; error: { message: string } | null }
-
-// PostgREST devuelve como mucho 1000 filas por petición: se recorre todo el conjunto por páginas.
-const PAGE = 1000
-
-async function fetchAll<T>(load: (from: number, to: number) => PromiseLike<PageResult<T>>): Promise<T[]> {
-  const out: T[] = []
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await load(from, from + PAGE - 1)
-    if (error) throw new Error(`No se pudieron cargar los datos: ${error.message}`)
-    const chunk = data ?? []
-    out.push(...chunk)
-    if (chunk.length < PAGE) break
-  }
-  return out
-}
 
 async function customerBelongsTo(tenantId: string, customerId: string): Promise<boolean> {
   const supabase = await createClient()
