@@ -1,19 +1,27 @@
 import { Card } from '@/components/ui/card'
 import { getActiveTenant } from '@/lib/tenant'
-import { formatDate } from '@/lib/format'
+import { formatCurrency, formatDate } from '@/lib/format'
+import { getMonthlyIssuedTotal, getPendingCollection } from '@/features/documents/queries'
 
 export const metadata = { title: 'Inicio · Alpha3Invoice' }
 
-const KPIS = [
-  { label: 'Facturado este mes' },
-  { label: 'Pendiente de cobro' },
-  { label: 'Presupuestos abiertos' },
-  { label: 'Gastos del mes' },
-] as const
-
 export default async function DashboardPage() {
   const active = await getActiveTenant()
-  const today = formatDate(new Date())
+  const now = new Date()
+  const today = formatDate(now)
+  const tenantId = active?.tenant.id
+
+  // Facturado este mes y pendiente de cobro. Presupuestos y gastos llegan en entregas posteriores.
+  const [issuedThisMonth, pending] = tenantId
+    ? await Promise.all([getMonthlyIssuedTotal(tenantId, now), getPendingCollection(tenantId)])
+    : [null, null]
+
+  const KPIS = [
+    { label: 'Facturado este mes', value: issuedThisMonth === null ? '—' : formatCurrency(issuedThisMonth) },
+    { label: 'Pendiente de cobro', value: pending === null ? '—' : formatCurrency(pending) },
+    { label: 'Presupuestos abiertos', value: '—' },
+    { label: 'Gastos del mes', value: '—' },
+  ] as const
 
   return (
     <div className="space-y-8">
@@ -28,8 +36,11 @@ export default async function DashboardPage() {
         {KPIS.map((kpi) => (
           <Card key={kpi.label} className="space-y-3 p-5">
             <p className="text-sm font-medium text-zinc-600">{kpi.label}</p>
-            <p className="text-3xl font-semibold tracking-tight text-zinc-400" aria-label="Sin datos todavía">
-              —
+            <p
+              className={`text-3xl font-semibold tracking-tight tabular-nums ${kpi.value === '—' ? 'text-zinc-400' : 'text-zinc-900'}`}
+              aria-label={kpi.value === '—' ? 'Sin datos todavía' : undefined}
+            >
+              {kpi.value}
             </p>
           </Card>
         ))}

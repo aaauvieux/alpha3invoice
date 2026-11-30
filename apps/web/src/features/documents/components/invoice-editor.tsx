@@ -1,0 +1,802 @@
+'use client'
+
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from 'lucide-react'
+import { Alert } from '@/components/ui/alert'
+import { inputClass } from '@/components/ui/field'
+import { formatCurrency } from '@/lib/format'
+import { parseDecimal } from '@/lib/parse-decimal'
+import { deleteDraft, duplicateInvoice, issueInvoice, saveDraft, type CustomerHit, type DbTotals, type ProductHit } from '../actions'
+import { MAX_LINES, type InvoiceType } from '../schema'
+import { computeTotals, sameTotals, type LineInput } from '../totals'
+import { CustomerPicker, ProductPicker } from './pickers'
+
+export type EditorLine = {
+  key: string
+  id: string | null
+  product_id: string | null
+  description: string
+  quantity: string
+  unit_price: string
+  discount_pct: string
+  vat_rate: string
+  surcharge_rate: string
+}
+
+export type EditorHeader = {
+  customer: CustomerHit | null
+  invoice_type: InvoiceType
+  operation_date: string
+  due_date: string
+  discount_pct: string
+  irpf_rate: string
+  notes: string
+}
+
+export type RateOption = { id: string; label: string; rate: number }
+
+export type ServerTotals = {
+  totals: DbTotals
+  breakdown: { vat_rate: number; surcharge_rate: number; base: number; vat_amount: number; surcharge_amount: number }[]
+}
+
+type InvoiceEditorProps = {
+  documentId: string | null
+  header: EditorHeader
+  lines: EditorLine[]
+  vatRates: RateOption[]
+  surchargeRates: RateOption[]
+  serverTotals: ServerTotals | null
+  initialSurcharge: boolean
+}
+
+const todayIso = () => {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${now.getFullYear()}-${month}-${day}`
+}
+
+let keySeed = 0
+const newKey = () => `line-${++keySeed}`
+
+// Texto numérico del usuario a número; vacío o inválido cuenta como cero.
+function numberOrZero(text: string): number {
+  const parsed = parseDecimal(text)
+  return parsed.ok ? parsed.value : 0
+}
+
+function decimalText(value: number): string {
+  return String(value).replace('.', ',')
+}
+
+export function emptyLine(vatDefault: string): EditorLine {
+  return {
+    key: newKey(),
+    id: null,
+    product_id: null,
+    description: '',
+    quantity: '1',
+    unit_price: '',
+    discount_pct: '0',
+    vat_rate: vatDefault,
+    surcharge_rate: '0',
+  }
+}
+
+export function lineFromProduct(product: ProductHit): EditorLine {
+  return {
+    key: newKey(),
+    id: null,
+    product_id: product.id,
+    description: product.name,
+    quantity: '1',
+    unit_price: decimalText(product.unit_price),
+    discount_pct: decimalText(product.discount_pct),
+    vat_rate: decimalText(product.vat_rate),
+    surcharge_rate: '0',
+  }
+}
+
+// Convierte las líneas del editor a números para la vista previa. null si alguna es inválida.
+function previewInputs(lines: EditorLine[]): { inputs: LineInput[]; invalid: number[] } {
+  const inputs: LineInput[] = []
+  const invalid: number[] = []
+  lines.forEach((line, index) => {
+    const quantity = parseDecimal(line.quantity)
+    const price = parseDecimal(line.unit_price)
+    const discount = line.discount_pct.trim() === '' ? { ok: true as const, value: 0 } : parseDecimal(line.discount_pct)
+    const vat = parseDecimal(line.vat_rate)
+    const surcharge = line.surcharge_rate.trim() === '' ? { ok: true as const, value: 0 } : parseDecimal(line.surcharge_rate)
+    if (!quantity.ok || !price.ok || !discount.ok || !vat.ok || !surcharge.ok || quantity.value <= 0) {
+      invalid.push(index)
+      return
+    }
+    inputs.push({
+      quantity: quantity.value,
+      unit_price: price.value,
+      discount_pct: discount.value,
+      vat_rate: vat.value,
+      surcharge_rate: surcharge.value,
+    })
+  })
+  return { inputs, invalid }
+}
+
+export function InvoiceEditor(props: InvoiceEditorProps) {
+  const router = useRouter()
+  const vatDefault = props.vatRates[0] ? decimalText(props.vatRates[0].rate) : '21'
+
+  const [documentId, setDocumentId] = useState<string | null>(props.documentId)
+  const [header, setHeader] = useState<EditorHeader>(props.header)
+  const [lines, setLines] = useState<EditorLine[]>(props.lines)
+  const [showSurcharge, setShowSurcharge] = useState(props.initialSurcharge)
+  const [serverTotals, setServerTotals] = useState<ServerTotals | null>(props.serverTotals)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({})
+  const [message, setMessage] = useState<{ tone: 'success' | 'error' | 'info'; text: string } | null>(null)
+  const [busy, setBusy] = useState<'save' | 'issue' | 'delete' | 'duplicate' | null>(null)
+
+  const issueRef = useRef<HTMLDialogElement>(null)
+  const deleteRef = useRef<HTMLDialogElement>(null)
+  const [issueDate, setIssueDate] = useState(todayIso())
+  const [issueError, setIssueError] = useState<string | null>(null)
+
+  const preview = useMemo(() => {
+    const { inputs, invalid } = previewInputs(lines)
+    if (invalid.length > 0) return { totals: null, invalid }
+    const totals = computeTotals({
+      lines: inputs,
+      headerDiscountPct: numberOrZero(header.discount_pct),
+      irpfRate: numberOrZero(header.irpf_rate),
+    })
+    return { totals, invalid }
+  }, [lines, header.discount_pct, header.irpf_rate])
+
+  const isDraftSaved = documentId !== null
+  const mismatch =
+    serverTotals !== null && preview.totals !== null && !sameTotals(serverTotals.totals, preview.totals)
+
+  function updateLine(key: string, patch: Partial<EditorLine>) {
+    setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)))
+  }
+
+  function moveLine(index: number, direction: -1 | 1) {
+    setLines((current) => {
+      const target = index + direction
+      if (target < 0 || target >= current.length) return current
+      const next = [...current]
+      const [moved] = next.splice(index, 1)
+      if (moved) next.splice(target, 0, moved)
+      return next
+    })
+  }
+
+  function removeLine(key: string) {
+    setLines((current) => current.filter((line) => line.key !== key))
+  }
+
+  function toggleSurcharge(checked: boolean) {
+    setShowSurcharge(checked)
+    if (!checked) setLines((current) => current.map((line) => ({ ...line, surcharge_rate: '0' })))
+  }
+
+  function payload() {
+    return {
+      id: documentId,
+      customer_id: header.customer?.id ?? null,
+      invoice_type: header.invoice_type,
+      operation_date: header.operation_date || null,
+      due_date: header.due_date || null,
+      discount_pct: header.discount_pct,
+      irpf_rate: header.irpf_rate,
+      notes: header.notes,
+      lines: lines.map((line) => ({
+        id: line.id,
+        product_id: line.product_id,
+        description: line.description,
+        quantity: line.quantity,
+        unit_price: line.unit_price,
+        discount_pct: line.discount_pct,
+        vat_rate: line.vat_rate,
+        surcharge_rate: line.surcharge_rate,
+      })),
+    }
+  }
+
+  // Guarda el borrador. Devuelve el id o null si hubo error (ya mostrado en pantalla).
+  async function save(): Promise<string | null> {
+    setBusy('save')
+    setMessage(null)
+    const result = await saveDraft(payload())
+    setBusy(null)
+
+    if (!result.ok) {
+      setFieldErrors(result.fieldErrors ?? {})
+      setMessage({ tone: 'error', text: result.error })
+      return null
+    }
+
+    setFieldErrors({})
+    setDocumentId(result.id)
+    setServerTotals({ totals: result.totals, breakdown: result.breakdown })
+    if (result.isNew) {
+      router.replace(`/facturas/${result.id}?guardado=1`)
+    }
+    setMessage({ tone: 'success', text: 'Borrador guardado.' })
+    return result.id
+  }
+
+  async function handleIssue() {
+    setIssueError(null)
+    setBusy('issue')
+    const id = await save()
+    if (!id) {
+      setBusy(null)
+      setIssueError('Corrige los errores del borrador antes de emitir.')
+      return
+    }
+    const result = await issueInvoice({ id, issue_date: issueDate })
+    setBusy(null)
+    if (!result.ok) setIssueError(result.error)
+  }
+
+  async function handleDelete() {
+    if (!documentId) return
+    setBusy('delete')
+    const result = await deleteDraft(documentId)
+    setBusy(null)
+    if (!result.ok) setMessage({ tone: 'error', text: result.error })
+  }
+
+  async function handleDuplicate() {
+    if (!documentId) return
+    setBusy('duplicate')
+    const result = await duplicateInvoice(documentId)
+    setBusy(null)
+    if (!result.ok) setMessage({ tone: 'error', text: result.error })
+  }
+
+  const lineErrors = (index: number, field: string) => fieldErrors[`lines.${index}.${field}`]?.[0]
+  const headerError = (field: string) => fieldErrors[field]?.[0]
+
+  return (
+    <div className="space-y-8">
+      {message ? <Alert tone={message.tone === 'success' ? 'success' : message.tone === 'error' ? 'error' : 'info'}>{message.text}</Alert> : null}
+
+      <Section title="Cabecera">
+        <div className="space-y-1.5 sm:col-span-2">
+          <span className="block text-sm font-medium text-zinc-800">Cliente</span>
+          <CustomerPicker
+            selected={header.customer}
+            onSelect={(customer) => setHeader((h) => ({ ...h, customer }))}
+            error={headerError('customer_id')}
+          />
+          <p className="text-sm text-zinc-500">
+            ¿Cliente nuevo?{' '}
+            <Link href="/clientes/nuevo" className="font-medium text-zinc-900 underline-offset-4 hover:underline">
+              Crear cliente
+            </Link>
+          </p>
+        </div>
+
+        <SelectField
+          id="invoice_type"
+          label="Tipo de factura"
+          value={header.invoice_type}
+          onChange={(value) => setHeader((h) => ({ ...h, invoice_type: value as InvoiceType }))}
+          error={headerError('invoice_type')}
+          options={[
+            { value: 'F1', label: 'Completa (F1)' },
+            { value: 'F2', label: 'Simplificada (F2)' },
+          ]}
+        />
+        <div />
+        <DateField
+          id="operation_date"
+          label="Fecha de operación"
+          value={header.operation_date}
+          onChange={(value) => setHeader((h) => ({ ...h, operation_date: value }))}
+          error={headerError('operation_date')}
+          hint="Opcional. La fecha de emisión se elige al emitir."
+        />
+        <DateField
+          id="due_date"
+          label="Vencimiento"
+          value={header.due_date}
+          onChange={(value) => setHeader((h) => ({ ...h, due_date: value }))}
+          error={headerError('due_date')}
+        />
+        <NumberField
+          id="header_discount"
+          label="Descuento general (%)"
+          value={header.discount_pct}
+          onChange={(value) => setHeader((h) => ({ ...h, discount_pct: value }))}
+          error={headerError('discount_pct')}
+        />
+        <NumberField
+          id="irpf_rate"
+          label="Retención IRPF (%)"
+          value={header.irpf_rate}
+          onChange={(value) => setHeader((h) => ({ ...h, irpf_rate: value }))}
+          error={headerError('irpf_rate')}
+          hint="Por defecto, la de tu configuración si eres profesional."
+        />
+        <div className="space-y-1.5 sm:col-span-2">
+          <label htmlFor="notes" className="block text-sm font-medium text-zinc-800">
+            Notas
+          </label>
+          <textarea
+            id="notes"
+            rows={2}
+            maxLength={2000}
+            value={header.notes}
+            onChange={(event) => setHeader((h) => ({ ...h, notes: event.target.value }))}
+            className={inputClass}
+          />
+          {headerError('notes') ? <p className="text-sm text-red-700">{headerError('notes')}</p> : null}
+        </div>
+      </Section>
+
+      <Section title="Líneas">
+        <div className="space-y-4 sm:col-span-2">
+          <div className="grid gap-4 md:grid-cols-2">
+            <ProductPicker
+              onPick={(product) => setLines((current) => [...current, lineFromProduct(product)])}
+            />
+            <div>
+              <button
+                type="button"
+                onClick={() => setLines((current) => [...current, emptyLine(vatDefault)])}
+                disabled={lines.length >= MAX_LINES}
+                className="inline-flex items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 py-2.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 disabled:opacity-50"
+              >
+                <Plus className="size-4" aria-hidden />
+                Añadir línea libre
+              </button>
+            </div>
+          </div>
+
+          <label className="flex items-center gap-2 text-sm text-zinc-700">
+            <input
+              type="checkbox"
+              checked={showSurcharge}
+              onChange={(event) => toggleSurcharge(event.target.checked)}
+              className="size-4 accent-zinc-900"
+            />
+            Recargo de equivalencia
+          </label>
+
+          {lines.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500">
+              Añade productos o líneas libres para calcular el total.
+            </p>
+          ) : (
+            <div className="overflow-x-auto rounded-lg border border-zinc-200">
+              <table className="min-w-full divide-y divide-zinc-200 text-sm">
+                <thead className="bg-zinc-50 text-left text-xs font-medium text-zinc-500">
+                  <tr>
+                    <th className="px-2 py-2.5">#</th>
+                    <th className="px-2 py-2.5">Descripción</th>
+                    <th className="px-2 py-2.5 text-right">Cant.</th>
+                    <th className="px-2 py-2.5 text-right">Precio</th>
+                    <th className="px-2 py-2.5 text-right">Dto. %</th>
+                    <th className="px-2 py-2.5">IVA</th>
+                    {showSurcharge ? <th className="px-2 py-2.5">Recargo</th> : null}
+                    <th className="px-2 py-2.5 text-right">Base</th>
+                    <th className="px-2 py-2.5"><span className="sr-only">Acciones</span></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-100">
+                  {lines.map((line, index) => {
+                    const base = preview.totals?.lineBases[index]
+                    return (
+                      <tr key={line.key} className="align-top">
+                        <td className="px-2 py-2 pt-3 text-zinc-500">{index + 1}</td>
+                        <td className="min-w-56 px-2 py-2">
+                          <input
+                            value={line.description}
+                            onChange={(event) => updateLine(line.key, { description: event.target.value })}
+                            aria-label={`Descripción línea ${index + 1}`}
+                            aria-invalid={Boolean(lineErrors(index, 'description'))}
+                            className={inputClass}
+                          />
+                          {lineErrors(index, 'description') ? <CellError text={lineErrors(index, 'description')} /> : null}
+                        </td>
+                        <td className="w-24 px-2 py-2">
+                          <NumberCell label={`Cantidad línea ${index + 1}`} value={line.quantity} onChange={(v) => updateLine(line.key, { quantity: v })} error={lineErrors(index, 'quantity')} />
+                        </td>
+                        <td className="w-28 px-2 py-2">
+                          <NumberCell label={`Precio línea ${index + 1}`} value={line.unit_price} onChange={(v) => updateLine(line.key, { unit_price: v })} error={lineErrors(index, 'unit_price')} />
+                        </td>
+                        <td className="w-24 px-2 py-2">
+                          <NumberCell label={`Descuento línea ${index + 1}`} value={line.discount_pct} onChange={(v) => updateLine(line.key, { discount_pct: v })} error={lineErrors(index, 'discount_pct')} />
+                        </td>
+                        <td className="w-32 px-2 py-2">
+                          <select
+                            value={line.vat_rate}
+                            onChange={(event) => updateLine(line.key, { vat_rate: event.target.value })}
+                            aria-label={`IVA línea ${index + 1}`}
+                            className={inputClass}
+                          >
+                            {rateOptions(props.vatRates, line.vat_rate).map((option) => (
+                              <option key={option.value} value={option.value}>{option.label}</option>
+                            ))}
+                          </select>
+                        </td>
+                        {showSurcharge ? (
+                          <td className="w-32 px-2 py-2">
+                            <select
+                              value={line.surcharge_rate}
+                              onChange={(event) => updateLine(line.key, { surcharge_rate: event.target.value })}
+                              aria-label={`Recargo línea ${index + 1}`}
+                              className={inputClass}
+                            >
+                              {rateOptions([{ id: 'zero', label: 'Sin recargo', rate: 0 }, ...props.surchargeRates], line.surcharge_rate).map((option) => (
+                                <option key={option.value} value={option.value}>{option.label}</option>
+                              ))}
+                            </select>
+                          </td>
+                        ) : null}
+                        <td className="whitespace-nowrap px-2 py-2 pt-3 text-right tabular-nums text-zinc-800">
+                          {base === undefined ? '—' : formatCurrency(base)}
+                        </td>
+                        <td className="whitespace-nowrap px-2 py-2 pt-2">
+                          <div className="flex items-center gap-0.5">
+                            <IconButton label="Subir línea" onClick={() => moveLine(index, -1)} disabled={index === 0}>
+                              <ArrowUp className="size-4" aria-hidden />
+                            </IconButton>
+                            <IconButton label="Bajar línea" onClick={() => moveLine(index, 1)} disabled={index === lines.length - 1}>
+                              <ArrowDown className="size-4" aria-hidden />
+                            </IconButton>
+                            <IconButton label="Quitar línea" onClick={() => removeLine(line.key)}>
+                              <Trash2 className="size-4" aria-hidden />
+                            </IconButton>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {preview.invalid.length > 0 ? (
+            <p className="text-sm text-amber-700">
+              Hay {preview.invalid.length === 1 ? 'una línea incompleta' : `${preview.invalid.length} líneas incompletas`}: los totales se actualizarán cuando estén completas.
+            </p>
+          ) : null}
+        </div>
+      </Section>
+
+      <TotalsPanel
+        preview={preview.totals}
+        serverTotals={serverTotals}
+        mismatch={mismatch}
+        irpfRate={numberOrZero(header.irpf_rate)}
+      />
+
+      <div className="flex flex-col gap-3 border-t border-zinc-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap gap-2">
+          {isDraftSaved ? (
+            <>
+              <button
+                type="button"
+                onClick={() => void handleDuplicate()}
+                disabled={busy !== null}
+                className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50"
+              >
+                <Copy className="size-4" aria-hidden />
+                Duplicar
+              </button>
+              <button
+                type="button"
+                onClick={() => deleteRef.current?.showModal()}
+                disabled={busy !== null}
+                className="inline-flex items-center gap-2 rounded-lg px-3.5 py-2.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+              >
+                <Trash2 className="size-4" aria-hidden />
+                Eliminar borrador
+              </button>
+            </>
+          ) : null}
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <button
+            type="button"
+            onClick={() => void save()}
+            disabled={busy !== null}
+            className="inline-flex items-center justify-center rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 disabled:opacity-50"
+          >
+            {busy === 'save' ? 'Guardando…' : 'Guardar borrador'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIssueError(null)
+              issueRef.current?.showModal()
+            }}
+            disabled={busy !== null}
+            className="inline-flex items-center justify-center rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+          >
+            Emitir factura
+          </button>
+        </div>
+      </div>
+
+      <dialog ref={issueRef} aria-labelledby="issue-title" className="w-[calc(100%-2rem)] max-w-md rounded-xl border border-zinc-200 bg-white p-0 shadow-xl backdrop:bg-zinc-900/30">
+        <div className="space-y-5 p-6">
+          <div className="space-y-2">
+            <h2 id="issue-title" className="text-lg font-semibold text-zinc-900">Emitir factura</h2>
+            <p className="text-sm text-zinc-600">
+              Al emitir se asigna el número definitivo de la serie y la factura deja de ser editable. Esta acción no se puede deshacer.
+            </p>
+          </div>
+          <DateField id="issue_date" label="Fecha de emisión" value={issueDate} onChange={setIssueDate} />
+          {issueError ? <Alert tone="error">{issueError}</Alert> : null}
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <button type="button" onClick={() => issueRef.current?.close()} className="rounded-lg px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100">
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleIssue()}
+              disabled={busy !== null}
+              className="rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
+            >
+              {busy === 'issue' ? 'Emitiendo…' : 'Sí, emitir'}
+            </button>
+          </div>
+        </div>
+      </dialog>
+
+      <dialog ref={deleteRef} aria-labelledby="delete-draft-title" className="w-[calc(100%-2rem)] max-w-md rounded-xl border border-zinc-200 bg-white p-0 shadow-xl backdrop:bg-zinc-900/30">
+        <div className="space-y-5 p-6">
+          <div className="space-y-2">
+            <h2 id="delete-draft-title" className="text-lg font-semibold text-zinc-900">¿Eliminar el borrador?</h2>
+            <p className="text-sm text-zinc-600">Se borrarán el borrador y sus líneas. Las facturas emitidas no se pueden eliminar.</p>
+          </div>
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <button type="button" onClick={() => deleteRef.current?.close()} className="rounded-lg px-4 py-2.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100">
+              Cancelar
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleDelete()}
+              disabled={busy !== null}
+              className="rounded-lg bg-red-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-50"
+            >
+              {busy === 'delete' ? 'Eliminando…' : 'Sí, eliminar'}
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </div>
+  )
+}
+
+function rateOptions(rates: RateOption[], current: string): { value: string; label: string }[] {
+  const options = rates.map((rate) => ({ value: decimalText(rate.rate), label: rate.label }))
+  if (current !== '' && !options.some((option) => option.value === current)) {
+    options.push({ value: current, label: `${current.replace(',', '.')} %` })
+  }
+  return options
+}
+
+function TotalsPanel({
+  preview,
+  serverTotals,
+  mismatch,
+  irpfRate,
+}: {
+  preview: ReturnType<typeof computeTotals> | null
+  serverTotals: ServerTotals | null
+  mismatch: boolean
+  irpfRate: number
+}) {
+  const shown = preview
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-5">
+        <h3 className="text-sm font-semibold text-zinc-900">Desglose (vista previa)</h3>
+        {shown ? (
+          <>
+            {shown.breakdown.length === 0 ? <p className="text-sm text-zinc-500">Sin líneas.</p> : null}
+            <ul className="space-y-1.5 text-sm">
+              {shown.breakdown.map((row) => (
+                <li key={`${row.vat_rate}-${row.surcharge_rate}`} className="flex justify-between tabular-nums text-zinc-700">
+                  <span>
+                    Base {formatCurrency(row.base)} · IVA {row.vat_rate} %
+                    {row.surcharge_rate > 0 ? ` · Recargo ${row.surcharge_rate} %` : ''}
+                  </span>
+                  <span>{formatCurrency(row.vat + row.surcharge)}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="text-sm text-zinc-500">Completa las líneas para ver el desglose.</p>
+        )}
+      </div>
+
+      <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-5">
+        <h3 className="text-sm font-semibold text-zinc-900">Totales</h3>
+        {shown ? (
+          <dl className="space-y-2 text-sm">
+            <TotalRow label="Base imponible" value={shown.taxBase} />
+            <TotalRow label="IVA" value={shown.vatTotal} />
+            {shown.surchargeTotal > 0 ? <TotalRow label="Recargo de equivalencia" value={shown.surchargeTotal} /> : null}
+            {irpfRate > 0 ? <TotalRow label={`Retención IRPF (${irpfRate} %)`} value={-shown.irpfAmount} /> : null}
+            <div className="flex justify-between border-t border-zinc-200 pt-3 text-base font-semibold text-zinc-900">
+              <dt>Total</dt>
+              <dd className="tabular-nums">{formatCurrency(shown.total)}</dd>
+            </div>
+          </dl>
+        ) : (
+          <p className="text-sm text-zinc-500">Pendiente de líneas completas.</p>
+        )}
+
+        {serverTotals ? (
+          <div className="space-y-2 rounded-lg bg-zinc-50 p-3 text-sm">
+            <p className="font-medium text-zinc-900">Guardado en base de datos: {formatCurrency(serverTotals.totals.total)}</p>
+            {mismatch ? (
+              <p className="text-amber-700">
+                La base de datos calcula otro total que la vista previa. Se muestran los valores guardados.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+function TotalRow({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="flex justify-between tabular-nums text-zinc-700">
+      <dt>{label}</dt>
+      <dd>{formatCurrency(value)}</dd>
+    </div>
+  )
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset className="space-y-4">
+      <legend className="mb-4 text-sm font-semibold text-zinc-900">{title}</legend>
+      <div className="grid gap-5 sm:grid-cols-2">{children}</div>
+    </fieldset>
+  )
+}
+
+function SelectField({
+  id,
+  label,
+  value,
+  onChange,
+  options,
+  error,
+}: {
+  id: string
+  label: string
+  value: string
+  onChange: (value: string) => void
+  options: { value: string; label: string }[]
+  error?: string
+}) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-sm font-medium text-zinc-800">{label}</label>
+      <select id={id} value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={Boolean(error)} className={inputClass}>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>{option.label}</option>
+        ))}
+      </select>
+      {error ? <p className="text-sm text-red-700">{error}</p> : null}
+    </div>
+  )
+}
+
+function DateField({
+  id,
+  label,
+  value,
+  onChange,
+  error,
+  hint,
+}: {
+  id: string
+  label: string
+  value: string
+  onChange: (value: string) => void
+  error?: string
+  hint?: string
+}) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-sm font-medium text-zinc-800">{label}</label>
+      <input id={id} type="date" value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={Boolean(error)} className={inputClass} />
+      {error ? <p className="text-sm text-red-700">{error}</p> : hint ? <p className="text-sm text-zinc-500">{hint}</p> : null}
+    </div>
+  )
+}
+
+function NumberField({
+  id,
+  label,
+  value,
+  onChange,
+  error,
+  hint,
+}: {
+  id: string
+  label: string
+  value: string
+  onChange: (value: string) => void
+  error?: string
+  hint?: string
+}) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={id} className="block text-sm font-medium text-zinc-800">{label}</label>
+      <input id={id} inputMode="decimal" value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={Boolean(error)} className={inputClass} />
+      {error ? <p className="text-sm text-red-700">{error}</p> : hint ? <p className="text-sm text-zinc-500">{hint}</p> : null}
+    </div>
+  )
+}
+
+function NumberCell({
+  label,
+  value,
+  onChange,
+  error,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  error?: string
+}) {
+  return (
+    <>
+      <input
+        inputMode="decimal"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        aria-label={label}
+        aria-invalid={Boolean(error)}
+        className={`${inputClass} text-right tabular-nums`}
+      />
+      {error ? <CellError text={error} /> : null}
+    </>
+  )
+}
+
+function CellError({ text }: { text?: string }) {
+  return <p className="mt-1 text-xs text-red-700">{text}</p>
+}
+
+function IconButton({
+  label,
+  onClick,
+  disabled = false,
+  children,
+}: {
+  label: string
+  onClick: () => void
+  disabled?: boolean
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      className="inline-flex size-8 items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 disabled:opacity-30"
+    >
+      {children}
+    </button>
+  )
+}
