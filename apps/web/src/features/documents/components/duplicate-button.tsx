@@ -1,5 +1,6 @@
 'use client'
 
+import { runAction } from '@/lib/action-feedback'
 import { useState } from 'react'
 import { Copy } from 'lucide-react'
 import { duplicateInvoice } from '../actions'
@@ -12,7 +13,7 @@ export function DuplicateButton({ documentId }: { documentId: string }) {
   async function handleClick() {
     setPending(true)
     setError(null)
-    const result = await duplicateInvoice(documentId)
+    const result = await runAction(() => duplicateInvoice(documentId), 'Documento duplicado.')
     // Si tiene éxito, la action redirige al borrador y esta línea no se ejecuta.
     setPending(false)
     if (!result.ok) setError(result.error)

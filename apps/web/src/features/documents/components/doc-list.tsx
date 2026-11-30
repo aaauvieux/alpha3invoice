@@ -1,14 +1,14 @@
 'use client'
 
-import Link from 'next/link'
-import { useState, useTransition } from 'react'
+import { runAction } from '@/lib/action-feedback'
+import { useState, useTransition, type ReactNode } from 'react'
 import { Receipt } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { formatCurrency } from '@/lib/format'
+import { Amount, DataTable, type DataColumn, type DataRow } from '@/components/data-table'
+import { RowActions } from '@/components/row-actions'
 import { formatDateOnly } from '@/lib/dates'
 import { customerLabel } from '../simplified'
 import { invoiceDeliveryNotes } from '../actions'
@@ -29,8 +29,27 @@ export type DocListRow = {
   selectable: boolean
 }
 
-// Tabla de documentos. Con "facturable" añade selección y el botón de facturar albaranes seleccionados.
-export function DocList({ rows, kind, facturable = false }: { rows: DocListRow[]; kind: DocKind; facturable?: boolean }) {
+const COLUMNS: DataColumn[] = [
+  { key: 'number', header: 'Número' },
+  { key: 'date', header: 'Fecha' },
+  { key: 'customer', header: 'Cliente' },
+  { key: 'total', header: 'Total', align: 'right' },
+  { key: 'status', header: 'Estado' },
+  { key: 'converted', header: 'Convertido en', hideOnMobile: true },
+]
+
+// Tabla de documentos con tarjetas en móvil. Con "facturable" añade selección y el botón de facturar albaranes seleccionados.
+export function DocList({
+  rows,
+  kind,
+  facturable = false,
+  summary,
+}: {
+  rows: DocListRow[]
+  kind: DocKind
+  facturable?: boolean
+  summary?: ReactNode
+}) {
   const [selected, setSelected] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
@@ -40,10 +59,35 @@ export function DocList({ rows, kind, facturable = false }: { rows: DocListRow[]
   function facturar() {
     setError(null)
     startTransition(async () => {
-      const result = await invoiceDeliveryNotes({ ids: selected })
+      const result = await runAction(() => invoiceDeliveryNotes({ ids: selected }), 'Factura creada a partir de los albaranes.')
       if (!result.ok) setError(result.error)
     })
   }
+
+  const dataRows: DataRow[] = rows.map((row) => ({
+    id: row.id,
+    href: documentHref(kind, row.id),
+    primary: row.number,
+    cells: {
+      date: row.date ? formatDateOnly(row.date) : '—',
+      customer: <span className={row.customer ? 'block max-w-56 truncate' : 'block max-w-56 truncate italic'}>{customerLabel(row.customer)}</span>,
+      total: <Amount value={row.total} />,
+      status: <ToneBadge badge={row.badge} />,
+      converted: row.converted.length > 0 ? row.converted.join(', ') : '—',
+    },
+    mobile: {
+      subtitle: customerLabel(row.customer),
+      meta: row.date ? formatDateOnly(row.date) : '—',
+      amount: <Amount value={row.total} />,
+      status: <ToneBadge badge={row.badge} />,
+    },
+    leading: facturable ? (
+      row.selectable ? (
+        <Checkbox checked={selected.includes(row.id)} onCheckedChange={() => toggle(row.id)} aria-label={`Seleccionar ${row.number}`} />
+      ) : null
+    ) : undefined,
+    actions: <RowActions label={row.number} items={[{ label: 'Ver PDF', href: documentHref(kind, row.id, 'pdf') }]} />,
+  }))
 
   return (
     <div className="space-y-3">
@@ -60,55 +104,14 @@ export function DocList({ rows, kind, facturable = false }: { rows: DocListRow[]
       ) : null}
       {error ? <Alert tone="error">{error}</Alert> : null}
 
-      <Card className="gap-0 overflow-hidden p-0">
-        <div className="max-h-[70vh] overflow-auto">
-          <Table>
-            <TableHeader className="sticky top-0 z-10 bg-card">
-              <TableRow className="hover:bg-transparent">
-                {facturable ? <TableHead scope="col" className="w-10" aria-label="Seleccionar" /> : null}
-                <TableHead scope="col">Número</TableHead>
-                <TableHead scope="col">Fecha</TableHead>
-                <TableHead scope="col">Cliente</TableHead>
-                <TableHead scope="col" className="text-right">Total</TableHead>
-                <TableHead scope="col">Estado</TableHead>
-                <TableHead scope="col">Convertido en</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.id} className="relative">
-                  {facturable ? (
-                    <TableCell>
-                      {row.selectable ? (
-                        <Checkbox
-                          checked={selected.includes(row.id)}
-                          onCheckedChange={() => toggle(row.id)}
-                          aria-label={`Seleccionar ${row.number}`}
-                        />
-                      ) : null}
-                    </TableCell>
-                  ) : null}
-                  <TableCell className="num font-medium text-foreground">
-                    <Link href={documentHref(kind, row.id)} className="after:absolute after:inset-0 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-                      {row.number}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="num text-muted-foreground">{row.date ? formatDateOnly(row.date) : '—'}</TableCell>
-                  <TableCell className={row.customer ? 'max-w-56 truncate' : 'max-w-56 truncate italic text-muted-foreground'}>
-                    {customerLabel(row.customer)}
-                  </TableCell>
-                  <TableCell className={`num text-right font-medium ${row.total < 0 ? 'text-destructive' : ''}`}>{formatCurrency(row.total)}</TableCell>
-                  <TableCell>
-                    <ToneBadge badge={row.badge} />
-                  </TableCell>
-                  <TableCell className="num text-muted-foreground">{row.converted.length > 0 ? row.converted.join(', ') : '—'}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      </Card>
+      <DataTable
+        caption={`Listado de ${kind === 'quote' ? 'presupuestos' : 'albaranes'}`}
+        columns={COLUMNS}
+        rows={dataRows}
+        leadingHeader={facturable ? <span className="sr-only">Seleccionar</span> : undefined}
+        summary={summary}
+        empty={null}
+      />
     </div>
   )
 }
-

@@ -1,18 +1,14 @@
 import type { ReactNode } from 'react'
-import Link from 'next/link'
-import { ChevronLeft } from 'lucide-react'
+import { Breadcrumbs } from '@/components/breadcrumbs'
+import { PageHeader } from '@/components/page-header'
 
-// Cabecera común de los informes: volver a la lista, título y descripción.
+// Cabecera común de los informes: migas (Informes › informe), título y descripción.
 export function ReportShell({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <div className="space-y-2 print:space-y-1">
-        <Link href="/informes" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground print:hidden">
-          <ChevronLeft className="size-4" aria-hidden />
-          Informes
-        </Link>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
-        <p className="text-sm text-muted-foreground">{description}</p>
+      <div className="space-y-3 print:space-y-1">
+        <Breadcrumbs items={[{ label: 'Informes', href: '/informes' }, { label: title }]} />
+        <PageHeader title={title} description={description} />
       </div>
       {children}
     </div>

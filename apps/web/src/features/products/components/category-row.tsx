@@ -1,9 +1,10 @@
 'use client'
 
+import { useActionFeedback } from '@/lib/action-feedback'
 import { useActionState, useState } from 'react'
 import { Pencil, Power, Trash2 } from 'lucide-react'
 import { SubmitButton } from '@/components/ui/submit-button'
-import { inputClass } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { deleteCategory, renameCategory, toggleCategoryActive } from '../actions'
 import type { CategoryFormState } from '../state'
 
@@ -20,6 +21,7 @@ export function CategoryRow({ id, name, active, productCount }: CategoryRowProps
   const [confirming, setConfirming] = useState(false)
   const [renameError, setRenameError] = useState<string | null>(null)
   const [deleteState, deleteAction] = useActionState<CategoryFormState, FormData>(deleteCategory, null)
+  useActionFeedback(deleteState)
 
   const hasProducts = productCount > 0
 
@@ -44,7 +46,7 @@ export function CategoryRow({ id, name, active, productCount }: CategoryRowProps
             noValidate
           >
             <input type="hidden" name="id" value={id} />
-            <input name="name" defaultValue={name} aria-label="Nuevo nombre" className={inputClass} />
+            <Input name="name" defaultValue={name} aria-label="Nuevo nombre" className="h-9 max-w-xs" />
             <div className="flex gap-2">
               <SubmitButton pendingLabel="Guardando…">Guardar</SubmitButton>
               <button

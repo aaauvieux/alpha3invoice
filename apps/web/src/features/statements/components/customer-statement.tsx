@@ -10,6 +10,7 @@ import { getCustomerBalanceTotals, getCustomerOverdueRows, getStatementRows } fr
 import { PERIOD_LABELS, PERIOD_PRESETS, type Period } from '../periods'
 import { StatementShareDialog } from './statement-share-dialog'
 import { PaymentBadge } from '../../payments/components/payment-badge'
+import { DateField } from '@/components/ui/date-field'
 import { paymentStatusBadge } from '../../payments/status'
 
 export type CustomerStatementProps = {
@@ -69,14 +70,8 @@ export async function CustomerStatement(props: CustomerStatementProps) {
         <form method="get" action={`/clientes/${customer.id}`} className="flex flex-wrap items-end gap-3 text-sm">
           <input type="hidden" name="tab" value="cuenta" />
           <input type="hidden" name="periodo" value="custom" />
-          <label className="flex flex-col gap-1 text-zinc-600">
-            Desde
-            <input type="date" name="desde" defaultValue={period.preset === 'custom' ? period.from ?? '' : ''} className="rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-zinc-900" />
-          </label>
-          <label className="flex flex-col gap-1 text-zinc-600">
-            Hasta
-            <input type="date" name="hasta" defaultValue={period.preset === 'custom' ? period.to ?? '' : ''} className="rounded-lg border border-zinc-300 bg-white px-2.5 py-2 text-zinc-900" />
-          </label>
+          <DateField id="estado-desde" name="desde" label="Desde" defaultValue={period.preset === 'custom' ? period.from ?? '' : ''} />
+          <DateField id="estado-hasta" name="hasta" label="Hasta" defaultValue={period.preset === 'custom' ? period.to ?? '' : ''} />
           <button type="submit" className="rounded-lg border border-zinc-300 bg-white px-3.5 py-2 font-medium text-zinc-800 hover:bg-zinc-50">
             Aplicar fechas
           </button>

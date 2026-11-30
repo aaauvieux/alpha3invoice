@@ -1,7 +1,9 @@
 import { Suspense, type ReactNode } from 'react'
 import { connection } from 'next/server'
+import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { AppShell } from '@/features/app-shell/components/app-shell'
+import { SIDEBAR_COOKIE } from '@/lib/sidebar'
 import { createClient } from '@/lib/supabase/server'
 import { getActiveTenant, getMemberships } from '@/lib/tenant'
 
@@ -21,12 +23,15 @@ async function AuthenticatedShell({ children }: { children: ReactNode }) {
 
   const [memberships, supabase] = await Promise.all([getMemberships(), createClient()])
   const { data: userData } = await supabase.auth.getUser()
+  const initialCollapsed = (await cookies()).get(SIDEBAR_COOKIE)?.value === '1'
 
   return (
     <AppShell
       companyName={active.tenant.legal_name}
       email={userData.user?.email ?? ''}
-      multiCompany={memberships.length > 1}
+      companies={memberships.map((m) => ({ id: m.tenant.id, legalName: m.tenant.legal_name, nif: m.tenant.nif }))}
+      activeId={active.tenant.id}
+      initialCollapsed={initialCollapsed}
     >
       {children}
     </AppShell>

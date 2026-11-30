@@ -2,7 +2,6 @@ import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { invoiceTone, type StatusTone } from '../status'
 
-export { invoiceTone }
 
 // Colores de estado según docs/DESIGN.md (sección 6). Siempre con texto, nunca sólo color.
 const TONE: Record<StatusTone, string> = {

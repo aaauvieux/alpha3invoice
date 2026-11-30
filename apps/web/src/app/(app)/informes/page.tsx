@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ChartColumn, Clock, FileSpreadsheet, Wallet } from 'lucide-react'
 import { Card } from '@/components/ui/card'
+import { PageHeader } from '@/components/page-header'
 
 export const metadata = { title: 'Informes · Alpha3Invoice' }
 
@@ -27,10 +28,7 @@ const REPORTS: Report[] = [
 export default function InformesPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Informes</h1>
-        <p className="text-sm text-muted-foreground">Resúmenes para revisar tu facturación y tus cobros.</p>
-      </div>
+      <PageHeader title="Informes" description="Resúmenes para revisar tu facturación, tus cobros y tu IVA." />
       <div className="grid gap-4 sm:grid-cols-2">
         {REPORTS.map((report) => {
           const Icon = report.icon

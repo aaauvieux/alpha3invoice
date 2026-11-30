@@ -7,7 +7,7 @@ export const PAGE_SIZE = 25
 export const ESTADOS = ['activos', 'inactivos', 'todos'] as const
 export type Estado = (typeof ESTADOS)[number]
 
-export const ORDENES = ['nombre', 'saldo'] as const
+const ORDENES = ['nombre', 'saldo'] as const
 export type Orden = (typeof ORDENES)[number]
 
 export type CustomerFilters = {

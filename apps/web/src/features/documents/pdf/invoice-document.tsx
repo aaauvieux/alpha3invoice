@@ -4,8 +4,6 @@ import type { InvoicePdfModel } from './model'
 
 export type { ImageAsset }
 // Alias histórico: el logo es una imagen más.
-export type LogoAsset = ImageAsset
-
 const GREY = '#52525b'
 const LIGHT = '#e4e4e7'
 

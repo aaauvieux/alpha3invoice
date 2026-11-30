@@ -1,8 +1,11 @@
 'use client'
 
+import { useActionFeedback } from '@/lib/action-feedback'
 import { useActionState } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Field } from '@/components/ui/field'
+import { Label } from '@/components/ui/label'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { SubmitButton } from '@/components/ui/submit-button'
 import type { FormState } from '@/features/auth/state'
 import { createTenant } from '../actions'
@@ -14,6 +17,7 @@ const ENTITY_OPTIONS = [
 
 export function OnboardingForm() {
   const [state, formAction] = useActionState<FormState, FormData>(createTenant, null)
+  useActionFeedback(state)
   const fe = state?.fieldErrors
 
   return (
@@ -23,28 +27,23 @@ export function OnboardingForm() {
       <Field id="nif" label="NIF / CIF" required errors={fe?.nif} hint="DNI, NIE o CIF." />
 
       <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-zinc-800">Tipo</legend>
-        <div className="grid gap-2">
-          {ENTITY_OPTIONS.map((option, index) => (
-            <label
+        <legend className="text-sm font-medium text-foreground">Tipo</legend>
+        <RadioGroup name="entity_type" defaultValue="empresa" className="grid gap-2" aria-invalid={Boolean(fe?.entity_type?.[0])}>
+          {ENTITY_OPTIONS.map((option) => (
+            <Label
               key={option.value}
-              className="flex cursor-pointer items-start gap-3 rounded-lg border border-zinc-300 bg-white p-3 has-[:checked]:border-brand has-[:checked]:ring-2 has-[:checked]:ring-zinc-900/10"
+              htmlFor={`entity-${option.value}`}
+              className="flex cursor-pointer items-start gap-3 rounded-lg border border-input bg-background p-3 font-normal has-[[data-state=checked]]:border-brand has-[[data-state=checked]]:ring-2 has-[[data-state=checked]]:ring-brand/20"
             >
-              <input
-                type="radio"
-                name="entity_type"
-                value={option.value}
-                defaultChecked={index === 0}
-                className="mt-1 accent-zinc-900"
-              />
+              <RadioGroupItem id={`entity-${option.value}`} value={option.value} className="mt-1" />
               <span className="space-y-0.5">
-                <span className="block text-sm font-medium text-zinc-900">{option.label}</span>
-                <span className="block text-sm text-zinc-500">{option.hint}</span>
+                <span className="block text-sm font-medium text-foreground">{option.label}</span>
+                <span className="block text-sm text-muted-foreground">{option.hint}</span>
               </span>
-            </label>
+            </Label>
           ))}
-        </div>
-        {fe?.entity_type?.[0] ? <p className="text-sm text-red-700">{fe.entity_type[0]}</p> : null}
+        </RadioGroup>
+        {fe?.entity_type?.[0] ? <p className="text-sm text-destructive">{fe.entity_type[0]}</p> : null}
       </fieldset>
 
       <SubmitButton pendingLabel="Creando empresa…">Crear empresa</SubmitButton>

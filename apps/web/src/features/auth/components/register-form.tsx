@@ -1,5 +1,6 @@
 'use client'
 
+import { useActionFeedback } from '@/lib/action-feedback'
 import { useActionState } from 'react'
 import Link from 'next/link'
 import { Alert } from '@/components/ui/alert'
@@ -9,6 +10,7 @@ import { register } from '../actions'
 
 export function RegisterForm() {
   const [state, formAction] = useActionState(register, null)
+  useActionFeedback(state)
   const fe = state?.fieldErrors
 
   if (state?.success) {

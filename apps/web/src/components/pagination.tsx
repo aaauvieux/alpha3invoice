@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import { Card } from '@/components/ui/card'
 
 type PaginationProps = {
   page: number
@@ -43,8 +42,4 @@ function PageLink({ disabled, href, label }: { disabled: boolean; href: string; 
       {label}
     </Link>
   )
-}
-
-export function TableCard({ children }: { children: React.ReactNode }) {
-  return <Card className="overflow-hidden">{children}</Card>
 }

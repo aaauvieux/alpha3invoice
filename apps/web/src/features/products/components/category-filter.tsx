@@ -1,7 +1,7 @@
 'use client'
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { inputClass } from '@/components/ui/field'
+import { SelectField } from '@/components/ui/field'
 
 type CategoryFilterProps = {
   value: string
@@ -15,29 +15,20 @@ export function CategoryFilter({ value, categories }: CategoryFilterProps) {
   const searchParams = useSearchParams()
 
   return (
-    <div className="space-y-1.5 sm:w-56">
-      <label htmlFor="categoria-filter" className="sr-only">
-        Filtrar por categoría
-      </label>
-      <select
+    <div className="sm:w-56">
+      <SelectField
         id="categoria-filter"
+        label="Categoría"
         value={value}
-        onChange={(event) => {
+        onValueChange={(next) => {
           const params = new URLSearchParams(searchParams.toString())
-          if (event.target.value) params.set('categoria', event.target.value)
+          if (next) params.set('categoria', next)
           else params.delete('categoria')
           params.delete('page')
           router.replace(`${pathname}${params.size ? `?${params.toString()}` : ''}`, { scroll: false })
         }}
-        className={inputClass}
-      >
-        <option value="">Todas las categorías</option>
-        {categories.map((category) => (
-          <option key={category.id} value={category.id}>
-            {category.name}
-          </option>
-        ))}
-      </select>
+        options={[{ value: '', label: 'Todas las categorías' }, ...categories.map((category) => ({ value: category.id, label: category.name }))]}
+      />
     </div>
   )
 }

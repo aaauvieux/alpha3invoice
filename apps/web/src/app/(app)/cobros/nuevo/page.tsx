@@ -1,8 +1,8 @@
 import { Suspense } from 'react'
-import Link from 'next/link'
+import { PageHeader } from '@/components/page-header'
+import { Breadcrumbs } from '@/components/breadcrumbs'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
-import { ChevronLeft } from 'lucide-react'
 import { RegisterPaymentForm } from '@/features/payments/components/register-payment-form'
 import { getCustomerOpenInvoices, getInvoiceBalanceRow, type OpenInvoiceRow } from '@/features/payments/queries'
 import { type CustomerHit } from '@/features/documents/actions'
@@ -61,12 +61,8 @@ async function NuevoCobro({ searchParams }: { searchParams: SearchParams }) {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="space-y-2">
-        <Link href="/cobros" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ChevronLeft className="size-4" aria-hidden />
-          Cobros
-        </Link>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Registrar cobro</h1>
-        <p className="text-sm text-muted-foreground">Reparte el cobro entre las facturas pendientes. Lo que sobre queda como saldo a favor.</p>
+        <Breadcrumbs items={[{ label: 'Cobros', href: '/cobros' }, { label: 'Registrar cobro' }]} />
+        <PageHeader title="Registrar cobro" description="Reparte el cobro entre las facturas pendientes. Lo que sobre queda como saldo a favor." />
       </div>
       <RegisterPaymentForm
         today={todayInMadrid()}

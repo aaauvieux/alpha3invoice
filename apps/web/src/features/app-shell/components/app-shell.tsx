@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeftRight, ChevronsLeft, ChevronsRight, LogOut, Menu, Monitor, Moon, Search, Sun } from 'lucide-react'
+import { ChevronsLeft, ChevronsRight, LogOut, Menu, Monitor, Moon, Search, Sun } from 'lucide-react'
 import { BrandMark, BrandWordmark } from '@/components/brand/brand'
 import { FlashToast } from '@/components/flash-toast'
 import { useTheme, type Theme } from '@/components/theme/theme-provider'
@@ -21,20 +21,31 @@ import {
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { signOut } from '@/features/auth/actions'
+import { SIDEBAR_COOKIE } from '@/lib/sidebar'
 import { cn } from '@/lib/utils'
 import { NAV_SECTIONS, findNavLabel, isActivePath, type NavSection } from '../nav'
 import { CommandPalette } from './command-palette'
+import { TenantSwitcher, type CompanyOption } from './tenant-switcher'
 
 type AppShellProps = {
   companyName: string
   email: string
-  multiCompany: boolean
+  companies: CompanyOption[]
+  activeId: string
+  // Estado inicial del menú lateral (cookie leída en el servidor: sin salto de diseño).
+  initialCollapsed: boolean
   children: ReactNode
 }
 
-export function AppShell({ companyName, email, multiCompany, children }: AppShellProps) {
+export function AppShell({ companyName, email, companies, activeId, initialCollapsed, children }: AppShellProps) {
   const pathname = usePathname()
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useState(initialCollapsed)
+  const toggleCollapsed = () =>
+    setCollapsed((value) => {
+      const next = !value
+      document.cookie = `${SIDEBAR_COOKIE}=${next ? '1' : '0'}; path=/; max-age=31536000; samesite=lax`
+      return next
+    })
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const pageLabel = findNavLabel(pathname)
@@ -68,7 +79,7 @@ export function AppShell({ companyName, email, multiCompany, children }: AppShel
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => setCollapsed((value) => !value)}
+              onClick={toggleCollapsed}
               aria-label={collapsed ? 'Expandir menú' : 'Contraer menú'}
               className="text-slate-300 hover:bg-white/10 hover:text-white"
             >
@@ -88,6 +99,9 @@ export function AppShell({ companyName, email, multiCompany, children }: AppShel
       </Sheet>
 
       <div className={cn('transition-[padding] duration-200', collapsed ? 'md:pl-16' : 'md:pl-60')}>
+      <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-background focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-md focus:ring-2 focus:ring-ring">
+        Saltar al contenido
+      </a>
         <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur sm:gap-3 sm:px-6">
           <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setDrawerOpen(true)} aria-label="Abrir menú">
             <Menu aria-hidden />
@@ -110,11 +124,11 @@ export function AppShell({ companyName, email, multiCompany, children }: AppShel
             <Search aria-hidden />
           </Button>
 
-          <TenantSwitcher companyName={companyName} multiCompany={multiCompany} />
+          <TenantSwitcher companies={companies} activeId={activeId} />
           <UserMenu email={email} />
         </header>
 
-        <main className="px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+        <main id="contenido" tabIndex={-1} className="px-4 py-6 outline-none sm:px-6 lg:px-8">{children}</main>
       </div>
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
@@ -122,20 +136,6 @@ export function AppShell({ companyName, email, multiCompany, children }: AppShel
         <FlashToast />
       </Suspense>
     </div>
-  )
-}
-
-function TenantSwitcher({ companyName, multiCompany }: { companyName: string; multiCompany: boolean }) {
-  if (!multiCompany) {
-    return <span className="hidden max-w-44 truncate text-sm text-muted-foreground lg:inline">{companyName}</span>
-  }
-  return (
-    <Button variant="ghost" size="sm" asChild className="max-w-48">
-      <Link href="/seleccionar-empresa" aria-label={`Empresa: ${companyName}. Cambiar de empresa`}>
-        <ArrowLeftRight data-icon="inline-start" aria-hidden />
-        <span className="hidden truncate md:inline">{companyName}</span>
-      </Link>
-    </Button>
   )
 }
 
@@ -203,9 +203,9 @@ function SidebarNav({ sections, pathname, collapsed, onNavigate, footer }: Sideb
         {collapsed ? null : <span className="font-brand truncate text-sm font-semibold text-white">Alpha3Invoice</span>}
       </div>
 
-      <nav aria-label="Principal" className="flex-1 space-y-5 overflow-y-auto px-2 pb-4">
-        {sections.map((section) => (
-          <div key={section.title ?? 'inicio'} className="space-y-1">
+      <nav aria-label="Principal" className="flex-1 space-y-5 overflow-y-auto px-2 pb-4" onKeyDown={moveFocusWithArrows}>
+        {sections.map((section, index) => (
+          <div key={section.title ?? 'inicio'} className={cn('space-y-1', index > 0 && 'border-t border-white/10 pt-4')}>
             {section.title && !collapsed ? (
               <p className="px-2.5 pb-1 text-xs font-medium text-slate-400">{section.title}</p>
             ) : null}
@@ -259,4 +259,19 @@ function SidebarNav({ sections, pathname, collapsed, onNavigate, footer }: Sideb
       </div>
     </div>
   )
+}
+
+// Flechas, Inicio y Fin mueven el foco entre los enlaces del menú (navegación con teclado).
+function moveFocusWithArrows(event: React.KeyboardEvent<HTMLElement>) {
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+  const links = Array.from(event.currentTarget.querySelectorAll<HTMLAnchorElement>('a[href]'))
+  if (links.length === 0) return
+  const current = links.indexOf(document.activeElement as HTMLAnchorElement)
+  let next = current
+  if (event.key === 'ArrowDown') next = current < 0 ? 0 : (current + 1) % links.length
+  if (event.key === 'ArrowUp') next = current <= 0 ? links.length - 1 : current - 1
+  if (event.key === 'Home') next = 0
+  if (event.key === 'End') next = links.length - 1
+  event.preventDefault()
+  links[next]?.focus()
 }

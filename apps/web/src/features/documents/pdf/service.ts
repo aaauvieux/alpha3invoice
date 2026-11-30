@@ -11,7 +11,7 @@ import { buildInvoicePdfModel, type InvoicePdfModel, type PdfTenantInput } from 
 import { renderInvoicePdf, type InvoiceRenderAssets } from './render'
 import { SAMPLE_BREAKDOWN, SAMPLE_LINES, sampleDocument } from './preview-sample'
 
-export const SIGNED_URL_SECONDS = 60
+const SIGNED_URL_SECONDS = 60
 
 // Ruta de Storage por tipo: <tenant_id>/<carpeta>/<año>/<número>.pdf. Las facturas conservan su ruta histórica.
 const STORAGE_FOLDER: Record<DocKind, string> = {
@@ -21,16 +21,12 @@ const STORAGE_FOLDER: Record<DocKind, string> = {
   delivery_note: 'delivery-notes',
 }
 
-export function documentPdfPath(tenantId: string, kind: DocKind, issueYear: number, fullNumber: string): string {
+function documentPdfPath(tenantId: string, kind: DocKind, issueYear: number, fullNumber: string): string {
   const safeNumber = fullNumber.replace(/[/\\]/g, '-')
   return `${tenantId}/${STORAGE_FOLDER[kind]}/${issueYear}/${safeNumber}.pdf`
 }
 
 // Ruta de Storage de una factura (compatibilidad).
-export function invoicePdfPath(tenantId: string, issueYear: number, fullNumber: string): string {
-  return documentPdfPath(tenantId, 'invoice', issueYear, fullNumber)
-}
-
 type TenantRecord = PdfTenantInput & { logo_path: string | null; delivery_note_valued: boolean }
 
 async function loadTenant(tenantId: string): Promise<TenantRecord> {
@@ -117,8 +113,6 @@ export async function renderDocumentPdfFor(tenantId: string, id: string, options
 }
 
 // Compatibilidad con el nombre histórico (sólo facturas).
-export const renderInvoicePdfFor = renderDocumentPdfFor
-
 // Vista previa de una plantilla con datos ficticios. Usa el fondo guardado, no el sin guardar.
 export async function renderTemplatePreview(tenantId: string, template: ResolvedTemplate, todayYmd: string): Promise<Buffer> {
   const tenant = await loadTenant(tenantId)
@@ -158,7 +152,6 @@ export async function ensureStoredDocumentPdf(tenantId: string, id: string): Pro
 }
 
 // Nombre histórico (facturas).
-export const ensureStoredInvoicePdf = ensureStoredDocumentPdf
 
 // Storage devuelve 409 / "already exists" si el objeto ya está. En ese caso se reutiliza.
 export function isAlreadyExists(error: { message: string; statusCode?: string }): boolean {

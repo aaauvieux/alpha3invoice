@@ -2,7 +2,7 @@ import { formatCurrency } from '@/lib/format'
 import { BUCKETS, BUCKET_LABELS, type AgingTotals, type Bucket } from '../aging'
 
 // Colores por tramo: al corriente en gris azulado, vencido en ámbar, naranja y rojo según antigüedad.
-export const BUCKET_TONE: Record<Bucket, string> = {
+const BUCKET_TONE: Record<Bucket, string> = {
   current: 'bg-slate-400',
   '1-30': 'bg-amber-200',
   '31-60': 'bg-amber-400',

@@ -8,7 +8,7 @@ import { diffLines, finalPosition, tempPosition } from './line-diff'
 import { issueSchema, parseDraft, type IssuePathErrors, type ParsedDraft } from './schema'
 import { getInvoiceBreakdown } from './queries'
 import { matchKnownDbMessage } from './db-messages'
-import { ensureStoredInvoicePdf } from './pdf/service'
+import { ensureStoredDocumentPdf } from './pdf/service'
 import { issueBlockers, ivaIncluidoOf } from './simplified'
 import { documentHref, isDocKind, requiresCustomer, type DocKind } from './kinds'
 import { buildCreditNoteDraft, buildInvoiceFromDeliveryNotes, buildInvoiceFromQuote, deliveryGroupProblem, type NewDraft, type SourceHeader, type SourceLine } from './drafts'
@@ -320,7 +320,7 @@ export async function issueInvoice(input: unknown): Promise<ActionResult> {
   // Generar el PDF no bloquea la emisión: si falla, la ruta /pdf lo generará después.
   let pdfFailed = false
   try {
-    await ensureStoredInvoicePdf(tenantId, parsed.data.id)
+    await ensureStoredDocumentPdf(tenantId, parsed.data.id)
   } catch (pdfError) {
     console.error('issue: pdf generation failed', parsed.data.id, pdfError)
     pdfFailed = true

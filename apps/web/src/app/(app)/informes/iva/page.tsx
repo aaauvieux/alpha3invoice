@@ -4,7 +4,7 @@ import { connection } from 'next/server'
 import { Download, FileText, Receipt } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Card } from '@/components/ui/card'
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Amount, DataTable, SummaryGrid } from '@/components/data-table'
 import { formatCurrency } from '@/lib/format'
 import { formatDateOnly, todayInMadrid } from '@/lib/dates'
 import { getActiveTenant } from '@/lib/tenant'
@@ -100,55 +100,46 @@ async function Iva({ searchParams }: { searchParams: SearchParams }) {
         title="IVA repercutido"
         note="Agrupado por tipo de IVA y de recargo de equivalencia. Las rectificativas restan."
       >
-        <Card className="gap-0 overflow-hidden p-0">
-          {summary.rows.length === 0 ? (
-            <p className="p-6 text-center text-sm text-muted-foreground">No hay facturas en este trimestre.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead scope="col">Tipo IVA</TableHead>
-                    <TableHead scope="col" className="text-right">Base imponible</TableHead>
-                    <TableHead scope="col" className="text-right">Cuota IVA</TableHead>
-                    <TableHead scope="col" className="text-right">Tipo recargo</TableHead>
-                    <TableHead scope="col" className="text-right">Cuota recargo</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {summary.rows.map((row) => (
-                    <TableRow key={`${row.vatRate}-${row.surchargeRate}-${row.estimated}`}>
-                      <TableCell className="num font-medium">
-                        {row.vatRate.toLocaleString('es-ES')} %
-                        {row.estimated ? (
-                          <span
-                            className="ml-2 cursor-help text-amber-700 dark:text-amber-300"
-                            title="Tipo estimado (factura histórica sin desglose)"
-                          >
-                            †<span className="sr-only"> Tipo estimado (factura histórica sin desglose)</span>
-                          </span>
-                        ) : null}
-                      </TableCell>
-                      <TableCell className="num text-right">{formatCurrency(row.base)}</TableCell>
-                      <TableCell className="num text-right">{formatCurrency(row.vat)}</TableCell>
-                      <TableCell className="num text-right">{row.surchargeRate.toLocaleString('es-ES')} %</TableCell>
-                      <TableCell className="num text-right">{formatCurrency(row.surcharge)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-                <TableFooter>
-                  <TableRow>
-                    <TableCell className="font-semibold">Total</TableCell>
-                    <TableCell className="num text-right font-semibold">{formatCurrency(summary.totals.base)}</TableCell>
-                    <TableCell className="num text-right font-semibold">{formatCurrency(summary.totals.vat)}</TableCell>
-                    <TableCell />
-                    <TableCell className="num text-right font-semibold">{formatCurrency(summary.totals.surcharge)}</TableCell>
-                  </TableRow>
-                </TableFooter>
-              </Table>
-            </div>
-          )}
-        </Card>
+        <DataTable
+          caption="IVA repercutido por tipo"
+          columns={[
+            { key: 'rate', header: 'Tipo IVA' },
+            { key: 'base', header: 'Base imponible', align: 'right' },
+            { key: 'vat', header: 'Cuota IVA', align: 'right' },
+            { key: 'surchargeRate', header: 'Tipo recargo', align: 'right', hideOnMobile: true },
+            { key: 'surcharge', header: 'Cuota recargo', align: 'right', hideOnMobile: true },
+          ]}
+          rows={summary.rows.map((row) => ({
+            id: `${row.vatRate}-${row.surchargeRate}-${row.estimated}`,
+            primary: (
+              <span className="inline-flex items-center gap-1">
+                {row.vatRate.toLocaleString('es-ES')} %
+                {row.estimated ? (
+                  <span className="cursor-help text-amber-700 dark:text-amber-300" title="Tipo estimado (factura histórica sin desglose)">
+                    †<span className="sr-only"> Tipo estimado (factura histórica sin desglose)</span>
+                  </span>
+                ) : null}
+              </span>
+            ),
+            cells: {
+              base: <Amount value={row.base} />,
+              vat: <Amount value={row.vat} />,
+              surchargeRate: `${row.surchargeRate.toLocaleString('es-ES')} %`,
+              surcharge: <Amount value={row.surcharge} />,
+            },
+            mobile: { meta: row.estimated ? 'Tipo estimado' : undefined, subtitle: `Base ${formatCurrency(row.base)}`, amount: <Amount value={row.vat} /> },
+          }))}
+          summary={
+            <SummaryGrid
+              items={[
+                { label: 'Base imponible', value: formatCurrency(summary.totals.base) },
+                { label: 'Cuota IVA', value: formatCurrency(summary.totals.vat) },
+                { label: 'Cuota recargo', value: formatCurrency(summary.totals.surcharge) },
+              ]}
+            />
+          }
+          empty={<p className="p-6 text-center text-sm text-muted-foreground">No hay facturas en este trimestre.</p>}
+        />
         {hasEstimated ? (
           <p className="text-xs text-muted-foreground">
             † Tipo estimado a partir de los totales de facturas históricas que no tienen desglose por tipo.
@@ -158,39 +149,22 @@ async function Iva({ searchParams }: { searchParams: SearchParams }) {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Section title="Retenciones IRPF practicadas por tus clientes" note="Para el modelo 130.">
-          <Card className="gap-0 overflow-hidden p-0">
-            {irpf.length === 0 ? (
-              <p className="p-6 text-center text-sm text-muted-foreground">No te han practicado retenciones en este trimestre.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead scope="col">Cliente</TableHead>
-                      <TableHead scope="col" className="text-right">Facturas</TableHead>
-                      <TableHead scope="col" className="text-right">Retenido</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {irpf.map((row) => (
-                      <TableRow key={row.key || 'final'}>
-                        <TableCell className="font-medium">{row.name}</TableCell>
-                        <TableCell className="num text-right">{row.count}</TableCell>
-                        <TableCell className="num text-right">{formatCurrency(row.irpf)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                  <TableFooter>
-                    <TableRow>
-                      <TableCell className="font-semibold">Total del trimestre</TableCell>
-                      <TableCell />
-                      <TableCell className="num text-right font-semibold">{formatCurrency(irpfTotal)}</TableCell>
-                    </TableRow>
-                  </TableFooter>
-                </Table>
-              </div>
-            )}
-          </Card>
+          <DataTable
+            caption="Retenciones IRPF por cliente"
+            columns={[
+              { key: 'name', header: 'Cliente' },
+              { key: 'count', header: 'Facturas', align: 'right', hideOnMobile: true },
+              { key: 'irpf', header: 'Retenido', align: 'right' },
+            ]}
+            rows={irpf.map((row) => ({
+              id: row.key || 'final',
+              primary: row.name,
+              cells: { count: String(row.count), irpf: <Amount value={row.irpf} /> },
+              mobile: { meta: `${row.count} facturas`, amount: <Amount value={row.irpf} /> },
+            }))}
+            summary={<SummaryGrid items={[{ label: 'Total del trimestre', value: formatCurrency(irpfTotal) }]} />}
+            empty={<p className="p-6 text-center text-sm text-muted-foreground">No te han practicado retenciones en este trimestre.</p>}
+          />
         </Section>
 
         <Section title="IVA soportado">
@@ -203,48 +177,49 @@ async function Iva({ searchParams }: { searchParams: SearchParams }) {
       </div>
 
       <Section title="Libro registro de facturas expedidas" note="Una fila por documento y tipo de IVA. La retención IRPF aparece sólo en la primera fila de cada documento.">
-        <Card className="gap-0 overflow-hidden p-0">
-          {book.length === 0 ? (
-            <p className="p-6 text-center text-sm text-muted-foreground">No hay facturas en este trimestre.</p>
-          ) : (
-            <div className="max-h-[32rem] overflow-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead scope="col">Fecha exp.</TableHead>
-                    <TableHead scope="col">Fecha oper.</TableHead>
-                    <TableHead scope="col">Número</TableHead>
-                    <TableHead scope="col">Tipo</TableHead>
-                    <TableHead scope="col">NIF</TableHead>
-                    <TableHead scope="col">Destinatario</TableHead>
-                    <TableHead scope="col" className="text-right">Base</TableHead>
-                    <TableHead scope="col" className="text-right">IVA</TableHead>
-                    <TableHead scope="col" className="text-right">Recargo</TableHead>
-                    <TableHead scope="col" className="text-right">IRPF</TableHead>
-                    <TableHead scope="col" className="text-right">Total</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {book.map((row, index) => (
-                    <TableRow key={`${row.documentId}-${index}`}>
-                      <TableCell className="num text-muted-foreground">{formatDateOnly(row.issueDate, 'short')}</TableCell>
-                      <TableCell className="num text-muted-foreground">{formatDateOnly(row.operationDate, 'short')}</TableCell>
-                      <TableCell className="num font-medium">{row.fullNumber}</TableCell>
-                      <TableCell>{row.type}</TableCell>
-                      <TableCell className="num text-muted-foreground">{row.customerNif || '—'}</TableCell>
-                      <TableCell className="max-w-48 truncate">{row.customerName}</TableCell>
-                      <TableCell className="num text-right">{formatCurrency(row.base)}</TableCell>
-                      <TableCell className="num text-right">{formatCurrency(row.vat)}</TableCell>
-                      <TableCell className="num text-right">{formatCurrency(row.surcharge)}</TableCell>
-                      <TableCell className="num text-right">{formatCurrency(row.irpf)}</TableCell>
-                      <TableCell className="num text-right font-medium">{formatCurrency(row.total)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </Card>
+      <DataTable
+        caption="Libro registro de facturas expedidas"
+        columns={[
+          { key: 'fullNumber', header: 'Número' },
+          { key: 'issueDate', header: 'Fecha exp.' },
+          { key: 'operationDate', header: 'Fecha oper.', hideOnMobile: true },
+          { key: 'type', header: 'Tipo', hideOnMobile: true },
+          { key: 'customer', header: 'Destinatario' },
+          { key: 'base', header: 'Base', align: 'right', hideOnMobile: true },
+          { key: 'vat', header: 'IVA', align: 'right', hideOnMobile: true },
+          { key: 'surcharge', header: 'Recargo', align: 'right', hideOnMobile: true },
+          { key: 'irpf', header: 'IRPF', align: 'right', hideOnMobile: true },
+          { key: 'total', header: 'Total', align: 'right' },
+        ]}
+        rows={book.map((row, index) => ({
+          id: `${row.documentId}-${index}`,
+          href: `/facturas/${row.documentId}`,
+          primary: row.fullNumber,
+          cells: {
+            issueDate: formatDateOnly(row.issueDate, 'short'),
+            operationDate: formatDateOnly(row.operationDate, 'short'),
+            type: row.type,
+            customer: row.customerName,
+            base: <Amount value={row.base} />,
+            vat: <Amount value={row.vat} />,
+            surcharge: <Amount value={row.surcharge} />,
+            irpf: <Amount value={row.irpf} />,
+            total: <Amount value={row.total} />,
+          },
+          mobile: { subtitle: row.customerName, meta: formatDateOnly(row.issueDate, 'short'), amount: <Amount value={row.total} /> },
+        }))}
+        summary={
+          <SummaryGrid
+            items={[
+              { label: 'Base', value: formatCurrency(sumMoney(book.map((r) => r.base))) },
+              { label: 'IVA', value: formatCurrency(sumMoney(book.map((r) => r.vat))) },
+              { label: 'IRPF', value: formatCurrency(sumMoney(book.map((r) => r.irpf))) },
+              { label: 'Total', value: formatCurrency(sumMoney(book.map((r) => r.total))) },
+            ]}
+          />
+        }
+        empty={<p className="p-6 text-center text-sm text-muted-foreground">No hay facturas en este trimestre.</p>}
+      />
       </Section>
     </ReportShell>
   )

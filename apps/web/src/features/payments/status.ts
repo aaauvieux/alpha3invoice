@@ -1,7 +1,5 @@
 // Estados de cobro de facturas y de recibos. Funciones puras. Colores según docs/DESIGN.md.
 
-export type PaymentStatus = 'pending' | 'partial' | 'paid' | 'overdue'
-
 export type ToneInfo = { label: string; tone: 'pending' | 'partial' | 'paid' | 'overdue' | 'cancelled' | 'applied' }
 
 // Estado de cobro de una factura (payment_status de document_balances, calculado con fecha de Madrid).

@@ -1,18 +1,24 @@
 'use client'
 
+import { runAction } from '@/lib/action-feedback'
 import Link from 'next/link'
-import { useState, useTransition } from 'react'
+import { useRef, useState, useTransition } from 'react'
 import { Wand2 } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
+import { DateField } from '@/components/ui/date-field'
+import { Field, SelectField, TextareaField } from '@/components/ui/field'
+import { FormSection, useUnsavedChanges } from '@/components/ui/form-layout'
+import { MoneyField } from '@/components/ui/money-input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { inputClass } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { CustomerPicker } from '@/features/documents/components/pickers'
 import type { CustomerHit } from '@/features/documents/actions'
 import { formatCurrency } from '@/lib/format'
 import { formatDateOnly } from '@/lib/dates'
+import { formatMoneyOnBlur } from '@/lib/money-input'
 import { parseDecimal } from '@/lib/parse-decimal'
 import { PAYMENT_METHODS, paymentStatusBadge } from '../status'
 import { allocateFifo, unappliedOf, validateAllocations, type Allocation, type OpenInvoice } from '../allocation'
@@ -57,6 +63,8 @@ export function RegisterPaymentForm({ today, initialCustomer, initialInvoices, s
   const [notes, setNotes] = useState('')
   const [serverError, setServerError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
+  const rootRef = useRef<HTMLDivElement>(null)
+  useUnsavedChanges(rootRef)
 
   const amountValue = amountOf(amount)
   const allocations: Allocation[] = invoices
@@ -100,7 +108,7 @@ export function RegisterPaymentForm({ today, initialCustomer, initialInvoices, s
   function submit() {
     setServerError(null)
     startTransition(async () => {
-      const result = await registerPayment({
+      const result = await runAction(() => registerPayment({
         customer_id: customer?.id ?? null,
         payment_date: date,
         amount: amountValue,
@@ -108,15 +116,15 @@ export function RegisterPaymentForm({ today, initialCustomer, initialInvoices, s
         reference,
         notes,
         allocations,
-      })
+      }), 'Cobro registrado.')
       if (!result.ok) setServerError(result.error)
     })
   }
 
   const noInvoices = customer !== null && invoices.length === 0
   return (
-    <div className="space-y-6">
-      <Card className="space-y-5 p-6">
+    <div ref={rootRef} className="space-y-6 pb-24">
+      <FormSection title="Cliente e importe" description="A quién cobras y cuánto ha entrado.">
         <div className="space-y-2">
           <span className="block text-sm font-medium text-foreground">{singleWithoutCustomer ? 'Cliente final (sin identificar)' : 'Cliente'}</span>
           {singleWithoutCustomer ? (
@@ -125,127 +133,118 @@ export function RegisterPaymentForm({ today, initialCustomer, initialInvoices, s
             <CustomerPicker selected={customer} onSelect={(next) => void pickCustomer(next)} />
           )}
         </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
-            Importe cobrado (€)
-            <input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} className={inputClass} aria-invalid={amountValue <= 0} />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
-            Fecha del cobro
-            <input type="date" value={date} onChange={(event) => setDate(event.target.value)} className={inputClass} />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
-            Medio de pago
-            <select value={method} onChange={(event) => setMethod(event.target.value)} className={inputClass}>
-              {PAYMENT_METHODS.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
-            Referencia
-            <input value={reference} maxLength={120} onChange={(event) => setReference(event.target.value)} className={inputClass} placeholder="Nº de transferencia…" />
-          </label>
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <MoneyField id="amount" name="amount" label="Importe cobrado (€)" required maxDecimals={2} value={amount} onChange={setAmount} errors={amountValue <= 0 && amount !== '' ? ['Indica un importe mayor que cero.'] : undefined} />
+          <DateField id="payment_date" name="payment_date" label="Fecha del cobro" value={date} onChange={setDate} required />
+          <SelectField
+            id="method"
+            name="method"
+            label="Medio de pago"
+            value={method}
+            onValueChange={setMethod}
+            options={PAYMENT_METHODS.map((m) => ({ value: m.value, label: m.label }))}
+          />
         </div>
-        <label className="flex flex-col gap-1.5 text-sm font-medium text-foreground">
-          Notas
-          <textarea rows={2} maxLength={500} value={notes} onChange={(event) => setNotes(event.target.value)} className={inputClass} />
-        </label>
-      </Card>
+      </FormSection>
 
       {customer !== null || singleWithoutCustomer ? (
-        <Card className="gap-0 space-y-4 overflow-hidden p-0">
-          <div className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-foreground">Facturas a las que aplica</h2>
-              <p className="text-sm text-muted-foreground">Sólo facturas emitidas con saldo pendiente.</p>
+        <FormSection title="Reparto" description="Sólo facturas emitidas con saldo pendiente.">
+          <Card className="gap-0 space-y-0 overflow-hidden p-0">
+            <div className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
+              <h3 className="text-sm font-semibold text-foreground">Facturas a las que aplica</h3>
+              {!singleWithoutCustomer && invoices.length > 0 ? (
+                <Button variant="outline" size="sm" onClick={autoAllocate} disabled={amountValue <= 0}>
+                  <Wand2 data-icon="inline-start" aria-hidden />
+                  Repartir automáticamente
+                </Button>
+              ) : null}
             </div>
-            {!singleWithoutCustomer && invoices.length > 0 ? (
-              <Button variant="outline" size="sm" onClick={autoAllocate} disabled={amountValue <= 0}>
-                <Wand2 data-icon="inline-start" aria-hidden />
-                Repartir automáticamente
-              </Button>
-            ) : null}
-          </div>
 
-          {noInvoices ? (
-            <p className="p-5 text-sm text-muted-foreground">Este cliente no tiene facturas pendientes. El cobro quedará como saldo a favor.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead scope="col" className="w-10" aria-label="Aplicar" />
-                    <TableHead scope="col">Factura</TableHead>
-                    <TableHead scope="col">Emisión</TableHead>
-                    <TableHead scope="col">Vencimiento</TableHead>
-                    <TableHead scope="col" className="text-right">Pendiente</TableHead>
-                    <TableHead scope="col">Estado</TableHead>
-                    <TableHead scope="col" className="text-right">Importe aplicado (€)</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {invoices.map((row) => (
-                    <TableRow key={row.id}>
-                      <TableCell>
-                        <Checkbox checked={!!checked[row.id]} onCheckedChange={(value) => toggle(row, value === true)} aria-label={`Aplicar a ${row.fullNumber ?? 'factura'}`} />
-                      </TableCell>
-                      <TableCell className="num font-medium">
-                        <Link href={`/facturas/${row.id}`} className="underline-offset-4 hover:underline">
-                          {row.fullNumber ?? 'Sin número'}
-                        </Link>
-                      </TableCell>
-                      <TableCell className="num text-muted-foreground">{row.issueDate ? formatDateOnly(row.issueDate) : '—'}</TableCell>
-                      <TableCell className="num text-muted-foreground">{row.dueDate ? formatDateOnly(row.dueDate) : 'Sin vencimiento'}</TableCell>
-                      <TableCell className="num text-right">{formatCurrency(row.balance)}</TableCell>
-                      <TableCell>
-                        <PaymentBadge info={paymentStatusBadge(row.paymentStatus)} />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <input
-                          inputMode="decimal"
-                          aria-label={`Importe a aplicar a ${row.fullNumber ?? 'la factura'}`}
-                          disabled={!checked[row.id]}
-                          value={amounts[row.id] ?? ''}
-                          onChange={(event) => setAmounts((current) => ({ ...current, [row.id]: event.target.value }))}
-                          className={`${inputClass} w-28 text-right`}
-                        />
-                      </TableCell>
+            {noInvoices ? (
+              <p className="p-5 text-sm text-muted-foreground">Este cliente no tiene facturas pendientes. El cobro quedará como saldo a favor.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead scope="col" className="w-10" aria-label="Aplicar" />
+                      <TableHead scope="col">Factura</TableHead>
+                      <TableHead scope="col">Emisión</TableHead>
+                      <TableHead scope="col">Vencimiento</TableHead>
+                      <TableHead scope="col" className="text-right">Pendiente</TableHead>
+                      <TableHead scope="col">Estado</TableHead>
+                      <TableHead scope="col" className="text-right">Importe aplicado (€)</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
+                  </TableHeader>
+                  <TableBody>
+                    {invoices.map((row) => (
+                      <TableRow key={row.id}>
+                        <TableCell>
+                          <Checkbox checked={!!checked[row.id]} onCheckedChange={(value) => toggle(row, value === true)} aria-label={`Aplicar a ${row.fullNumber ?? 'factura'}`} />
+                        </TableCell>
+                        <TableCell className="num font-medium">
+                          <Link href={`/facturas/${row.id}`} className="underline-offset-4 hover:underline">
+                            {row.fullNumber ?? 'Sin número'}
+                          </Link>
+                        </TableCell>
+                        <TableCell className="num text-muted-foreground">{row.issueDate ? formatDateOnly(row.issueDate) : '—'}</TableCell>
+                        <TableCell className="num text-muted-foreground">{row.dueDate ? formatDateOnly(row.dueDate) : 'Sin vencimiento'}</TableCell>
+                        <TableCell className="num text-right">{formatCurrency(row.balance)}</TableCell>
+                        <TableCell>
+                          <PaymentBadge info={paymentStatusBadge(row.paymentStatus)} />
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Input
+                            inputMode="decimal"
+                            aria-label={`Importe a aplicar a ${row.fullNumber ?? 'la factura'}`}
+                            disabled={!checked[row.id]}
+                            value={amounts[row.id] ?? ''}
+                            onChange={(event) => setAmounts((current) => ({ ...current, [row.id]: event.target.value }))}
+                            onBlur={() => setAmounts((current) => ({ ...current, [row.id]: formatMoneyOnBlur(current[row.id] ?? '', { min: 2, max: 2 }) }))}
+                            className="ml-auto w-28 text-right font-mono tabular-nums"
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
 
-          <div className="space-y-2 border-t border-border p-5 text-sm">
-            <p className="text-foreground">
-              Repartido: <span className="num font-medium">{formatCurrency(amountValue - remainder)}</span> de{' '}
-              <span className="num">{formatCurrency(amountValue)}</span>
-            </p>
-            {remainder > 0 ? (
-              <Alert tone="info">Pendiente de aplicar: {formatCurrency(remainder)}. Quedará como saldo a favor del cliente.</Alert>
-            ) : null}
-            {errors.map((message) => (
-              <Alert key={message} tone="error">
-                {message}
-              </Alert>
-            ))}
-          </div>
-        </Card>
+            <div className="space-y-2 border-t border-border p-5 text-sm">
+              <p className="text-foreground">
+                Repartido: <span className="num font-medium">{formatCurrency(amountValue - remainder)}</span> de{' '}
+                <span className="num">{formatCurrency(amountValue)}</span>
+              </p>
+              {remainder > 0 ? (
+                <Alert tone="info">Pendiente de aplicar: {formatCurrency(remainder)}. Quedará como saldo a favor del cliente.</Alert>
+              ) : null}
+              {errors.map((message) => (
+                <Alert key={message} tone="error">
+                  {message}
+                </Alert>
+              ))}
+            </div>
+          </Card>
+        </FormSection>
       ) : (
         <Alert tone="info">Selecciona un cliente para ver sus facturas pendientes.</Alert>
       )}
 
+      <FormSection title="Referencia y notas">
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field id="reference" label="Referencia" value={reference} maxLength={120} onChange={(event) => setReference(event.target.value)} placeholder="Nº de transferencia…" />
+          <TextareaField id="notes" label="Notas" rows={2} maxLength={500} value={notes} onChange={(event) => setNotes(event.target.value)} />
+        </div>
+      </FormSection>
+
       {serverError ? <Alert tone="error">{serverError}</Alert> : null}
-      <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
+
+      <div className="sticky bottom-0 z-10 -mx-4 flex flex-col-reverse gap-3 border-t border-border bg-background/95 px-4 py-4 backdrop-blur sm:-mx-6 sm:flex-row sm:justify-end sm:px-6">
         <Button variant="ghost" asChild>
           <Link href="/cobros">Cancelar</Link>
         </Button>
-        <Button onClick={submit} disabled={!canSubmit}>
+        <Button onClick={submit} disabled={!canSubmit} className="sm:w-48">
           {pending ? 'Registrando…' : 'Registrar cobro'}
         </Button>
       </div>

@@ -1,6 +1,7 @@
+import { sumMoney } from '../reports/money'
 import 'server-only'
 import { createClient } from '@/lib/supabase/server'
-import { isValidDateOnly, monthRange } from '@/lib/dates'
+import { isValidDateOnly } from '@/lib/dates'
 
 export const PAGE_SIZE = 25
 
@@ -48,7 +49,7 @@ export function sanitizeSearch(raw: string | undefined): string {
     .trim()
 }
 
-export type InvoiceListItem = {
+type InvoiceListItem = {
   id: string
   status: string
   full_number: string | null
@@ -123,10 +124,6 @@ export async function listDocuments(
 }
 
 // Compatibilidad: listado de facturas (doc_type invoice) con el filtro de estado de facturas.
-export async function listInvoices(tenantId: string, filters: InvoiceFilters) {
-  return listDocuments(tenantId, { docTypes: ['invoice'], filters })
-}
-
 
 // Filtros comunes (texto, fechas y cliente). Mismos en listado y suma.
 // Genérico sólo en los métodos de Supabase usados; el tipo de la consulta se conserva.
@@ -288,19 +285,6 @@ export async function getDocumentAny(tenantId: string, id: string) {
   return data
 }
 
-export async function getInvoice(tenantId: string, id: string) {
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .from('documents')
-    .select('*')
-    .eq('id', id)
-    .eq('tenant_id', tenantId)
-    .eq('doc_type', 'invoice')
-    .maybeSingle()
-  if (error) throw new Error(`No se pudo cargar la factura: ${error.message}`)
-  return data
-}
-
 export async function getInvoiceLines(documentId: string) {
   const supabase = await createClient()
   const { data, error } = await supabase
@@ -323,19 +307,8 @@ export async function getInvoiceBreakdown(documentId: string) {
   return data ?? []
 }
 
-export async function getInvoiceBalance(documentId: string): Promise<number | null> {
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .from('document_balances')
-    .select('balance')
-    .eq('document_id', documentId)
-    .maybeSingle()
-  if (error) throw new Error(`No se pudo cargar el saldo: ${error.message}`)
-  return data?.balance === undefined || data?.balance === null ? null : Number(data.balance)
-}
-
 // Tipos de IVA o recargo activos. tax_rates es global y de sólo lectura.
-export async function listTaxRates(kind: 'vat' | 'surcharge') {
+export async function listTaxRates(kind: 'vat' | 'surcharge' | 'irpf') {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('tax_rates')
@@ -347,18 +320,6 @@ export async function listTaxRates(kind: 'vat' | 'surcharge') {
   return data ?? []
 }
 
-// Clientes para el filtro del listado (activos, por nombre).
-export async function listCustomerOptions(tenantId: string): Promise<{ id: string; legal_name: string }[]> {
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .from('customers')
-    .select('id, legal_name')
-    .eq('tenant_id', tenantId)
-    .eq('active', true)
-    .order('legal_name', { ascending: true })
-  if (error) throw new Error(`No se pudieron cargar los clientes: ${error.message}`)
-  return data ?? []
-}
 
 export async function getTenantBilling(tenantId: string) {
   const supabase = await createClient()
@@ -375,24 +336,6 @@ export async function getTenantBilling(tenantId: string) {
     defaultPaymentTermsDays: Number(data.default_payment_terms_days),
     entityType: data.entity_type,
   }
-}
-
-export async function getMonthlyIssuedTotal(tenantId: string, todayYmd: string): Promise<number> {
-  const supabase = await createClient()
-  // Mes actual en Madrid (todayYmd = todayInMadrid()). No depende de la zona del proceso.
-  const range = monthRange(todayYmd)
-  if (!range) throw new Error('Fecha de referencia no válida.')
-  const { first, last } = range
-  const { data, error } = await supabase
-    .from('documents')
-    .select('total')
-    .eq('tenant_id', tenantId)
-    .eq('doc_type', 'invoice')
-    .in('status', ['issued', 'accepted'])
-    .gte('issue_date', first)
-    .lte('issue_date', last)
-  if (error) throw new Error(`No se pudo calcular la facturación del mes: ${error.message}`)
-  return (data ?? []).reduce((sum, row) => sum + Number(row.total), 0)
 }
 
 export async function getPendingCollection(tenantId: string): Promise<number> {
@@ -425,4 +368,36 @@ async function cobroIds(tenantId: string, status: string): Promise<string[]> {
   if (error) throw new Error(`No se pudo filtrar por estado de cobro: ${error.message}`)
   const ids = (data ?? []).map((row) => row.document_id ?? '').filter((id) => id !== '')
   return ids.length > 0 ? ids : [NO_ID]
+}
+
+// Total del conjunto filtrado (mismos filtros y pestaña que el listado, sin paginar).
+export async function sumDocuments(tenantId: string, input: { docTypes: readonly string[]; filters: InvoiceFilters; tab?: ListTab }) {
+  const supabase = await createClient()
+  const { filters, docTypes } = input
+  const tab = input.tab ?? 'all'
+  const needsInvoicedSet = tab === 'invoiced' || (tab === 'pending' && docTypes.includes('delivery_note'))
+  const invoicedIds = needsInvoicedSet ? await convertedIdSet(tenantId, true) : []
+
+  let query = supabase.from('documents').select('total').eq('tenant_id', tenantId).in('doc_type', [...docTypes])
+  query = applyStatusTab(query, tab, invoicedIds)
+  if (filters.estado === 'borradores') query = query.eq('status', 'draft')
+  if (filters.estado === 'emitidas') query = query.neq('status', 'draft')
+  query = applyCommonFilters(query, filters)
+  const { data, error } = await query
+  if (error) throw new Error(`No se pudieron sumar los documentos: ${error.message}`)
+  const rows = data ?? []
+  return { count: rows.length, total: sumMoney(rows.map((row) => Number(row.total ?? 0))) }
+}
+
+// Cliente para mostrar en un filtro de listado (id validado por quien llama). Null si no es del tenant.
+export async function loadCustomerHit(tenantId: string, customerId: string): Promise<import('./actions').CustomerHit | null> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('customers')
+    .select('id, legal_name, nif, country_code, payment_terms_days')
+    .eq('id', customerId)
+    .eq('tenant_id', tenantId)
+    .maybeSingle()
+  if (error) throw new Error(`No se pudo cargar el cliente: ${error.message}`)
+  return data ?? null
 }

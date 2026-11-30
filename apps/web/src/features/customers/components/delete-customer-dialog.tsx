@@ -1,5 +1,6 @@
 'use client'
 
+import { useActionFeedback } from '@/lib/action-feedback'
 import { useActionState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
@@ -18,17 +19,18 @@ import { SubmitButton } from '@/components/ui/submit-button'
 import { deleteCustomer, type CustomerFormState } from '../actions'
 
 // Confirmación de borrado. Si la acción tiene éxito redirige; el diálogo no necesita cerrarse a mano.
-export function DeleteCustomerDialog({ id, name }: { id: string; name: string }) {
+export function DeleteCustomerDialog({ id, name, open, onOpenChange, trigger = true }: { id: string; name: string; open?: boolean; onOpenChange?: (open: boolean) => void; trigger?: boolean }) {
   const [state, formAction] = useActionState<CustomerFormState, FormData>(deleteCustomer, null)
+  useActionFeedback(state)
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      {trigger ? <AlertDialogTrigger asChild>
         <Button variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive">
           <Trash2 data-icon="inline-start" />
           Eliminar
         </Button>
-      </AlertDialogTrigger>
+      </AlertDialogTrigger> : null}
       <AlertDialogContent>
         <form action={formAction} className="contents">
           <input type="hidden" name="id" value={id} />

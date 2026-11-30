@@ -1,9 +1,9 @@
 import { Suspense } from 'react'
-import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
-import { ChevronLeft } from 'lucide-react'
 import * as z from 'zod'
+import { Breadcrumbs } from '@/components/breadcrumbs'
+import { PageHeader } from '@/components/page-header'
 import { ProductForm } from '@/features/products/components/product-form'
 import { toProductDefaults } from '@/features/products/form-defaults'
 import { getProduct, listCategoriesForSelect, listSuppliersForSelect, listVatRates } from '@/features/products/queries'
@@ -39,12 +39,9 @@ async function EditarProducto({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div className="space-y-2">
-        <Link href={`/productos/${product.id}`} className="inline-flex items-center gap-1 text-sm text-zinc-600 hover:text-zinc-900">
-          <ChevronLeft className="size-4" aria-hidden />
-          {product.name}
-        </Link>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Editar producto</h1>
+      <div className="space-y-3">
+        <Breadcrumbs items={[{ label: 'Productos', href: '/productos' }, { label: product.name, href: `/productos/${product.id}` }, { label: 'Editar' }]} />
+        <PageHeader title="Editar producto" description="Datos, precio y catálogo. Los cambios afectan a los documentos nuevos, no a los emitidos." />
       </div>
       <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
         <ProductForm

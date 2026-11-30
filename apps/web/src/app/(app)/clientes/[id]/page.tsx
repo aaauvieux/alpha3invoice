@@ -1,10 +1,14 @@
 import { Suspense, type ReactNode } from 'react'
 import Link from 'next/link'
+import { Breadcrumbs } from '@/components/breadcrumbs'
 import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
-import { ChevronLeft, Pencil, Power } from 'lucide-react'
+import { Pencil, Power } from 'lucide-react'
 import * as z from 'zod'
 import { Card } from '@/components/ui/card'
+import { PageHeader } from '@/components/page-header'
+import { CustomerHeaderMenu } from '@/features/customers/components/customer-header-menu'
+import { Button } from '@/components/ui/button'
 import { DeleteCustomerDialog } from '@/features/customers/components/delete-customer-dialog'
 import { toggleCustomerActive } from '@/features/customers/actions'
 import { getCustomer } from '@/features/customers/queries'
@@ -49,45 +53,41 @@ async function ClienteFicha({ params, searchParams }: { params: Params; searchPa
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="space-y-3">
-        <Link href="/clientes" className="inline-flex items-center gap-1 text-sm text-zinc-600 hover:text-zinc-900">
-          <ChevronLeft className="size-4" aria-hidden />
-          Clientes
-        </Link>
-
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 space-y-2">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">{customer.legal_name}</h1>
+        <Breadcrumbs items={[{ label: 'Clientes', href: '/clientes' }, { label: customer.legal_name }]} />
+        <PageHeader
+          title={customer.legal_name}
+          description={
+            <span className="flex flex-wrap items-center gap-2">
               {customer.active ? (
-                <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">Activo</span>
+                <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">Activo</span>
               ) : (
-                <span className="inline-flex rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600">Inactivo</span>
+                <span className="inline-flex rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600 dark:bg-slate-400/15 dark:text-slate-200">Inactivo</span>
               )}
-            </div>
-            <p className="text-sm text-zinc-500">{customer.nif ? `NIF ${customer.nif}` : 'Sin NIF'}</p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href={`/clientes/${customer.id}/editar`}
-              className="inline-flex items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
-            >
-              <Pencil className="size-4" aria-hidden />
-              Editar
-            </Link>
-            <form action={toggleCustomerActive}>
-              <input type="hidden" name="id" value={customer.id} />
-              <button
-                type="submit"
-                className="inline-flex items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
-              >
-                <Power className="size-4" aria-hidden />
-                {customer.active ? 'Desactivar' : 'Activar'}
-              </button>
-            </form>
-            <DeleteCustomerDialog id={customer.id} name={customer.legal_name} />
-          </div>
-        </div>
+              <span>{customer.nif ? `NIF ${customer.nif}` : 'Sin NIF'}</span>
+            </span>
+          }
+          primary={
+            <Button asChild>
+              <Link href={`/clientes/${customer.id}/editar`}>
+                <Pencil data-icon="inline-start" aria-hidden />
+                Editar
+              </Link>
+            </Button>
+          }
+          mobileMenu={<CustomerHeaderMenu id={customer.id} name={customer.legal_name} active={customer.active} />}
+          actions={
+            <>
+              <form action={toggleCustomerActive}>
+                <input type="hidden" name="id" value={customer.id} />
+                <Button variant="outline" type="submit">
+                  <Power data-icon="inline-start" aria-hidden />
+                  {customer.active ? 'Desactivar' : 'Activar'}
+                </Button>
+              </form>
+              <DeleteCustomerDialog id={customer.id} name={customer.legal_name} />
+            </>
+          }
+        />
       </div>
 
 

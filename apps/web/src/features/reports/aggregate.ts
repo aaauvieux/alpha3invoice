@@ -95,10 +95,6 @@ export function sumSales(facts: SaleFact[]): Totals {
   }
 }
 
-export function emptyTotals(): Totals {
-  return { invoices: 0, rectifications: 0, base: 0, vat: 0, surcharge: 0, irpf: 0, total: 0 }
-}
-
 // Ticket medio: total de facturas (sin rectificativas) / nº de facturas.
 export function averageTicket(facts: SaleFact[]): number {
   const invoices = facts.filter((f) => !isCredit(f.docType))
@@ -130,7 +126,7 @@ export function monthSeries(facts: SaleFact[], months: string[]): { month: strin
   return months.map((month) => ({ month, total: sumMoney(totals.get(month) ?? []) }))
 }
 
-export function quarterKey(ymd: string): string {
+function quarterKey(ymd: string): string {
   const year = ymd.slice(0, 4)
   const quarter = Math.floor((Number(ymd.slice(5, 7)) - 1) / 3) + 1
   return `${year}-T${quarter}`
@@ -193,7 +189,7 @@ export function byProduct(facts: ProductFact[]): ProductRow[] {
 
 // ---------- IVA ----------
 
-export type VatRateRow = {
+type VatRateRow = {
   vatRate: number
   surchargeRate: number
   estimated: boolean

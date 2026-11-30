@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import { clearNoneFields } from '../../lib/none'
 import { parseDecimal } from '../../lib/parse-decimal'
 
 // Esquema compartido por cliente y servidor. No importar nada de servidor aquí.
@@ -38,9 +39,7 @@ const rawProductSchema = z.object({
   active: z.string().optional(),
 })
 
-export type ProductFormFields = z.input<typeof rawProductSchema>
-
-export const productSchema = rawProductSchema
+const productCore = rawProductSchema
   .superRefine((data, ctx) => {
     const issue = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
 
@@ -120,6 +119,9 @@ export const productSchema = rawProductSchema
       active: data.active === 'on',
     }
   })
+
+// Opciones vacías de los desplegables (unidad, categoría, proveedor) llegan como centinela.
+export const productSchema = z.preprocess((input) => clearNoneFields(input, ['unit', 'category_id', 'supplier_id']), productCore)
 
 export type ProductInput = z.output<typeof productSchema>
 

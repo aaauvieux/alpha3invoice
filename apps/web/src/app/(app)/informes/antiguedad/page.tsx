@@ -2,7 +2,10 @@ import { Suspense } from 'react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
-import { ChevronLeft, Download } from 'lucide-react'
+import { Download } from 'lucide-react'
+import { Breadcrumbs } from '@/components/breadcrumbs'
+import { PageHeader } from '@/components/page-header'
+import { Button } from '@/components/ui/button'
 import { Alert } from '@/components/ui/alert'
 import { Card } from '@/components/ui/card'
 import { AgingBar } from '@/features/statements/components/aging-bar'
@@ -36,34 +39,24 @@ async function Antiguedad({ searchParams }: { searchParams: SearchParams }) {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <div className="space-y-2">
-        <Link href="/informes" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ChevronLeft className="size-4" aria-hidden />
-          Informes
-        </Link>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">Antigüedad de saldos</h1>
-            <p className="text-sm text-muted-foreground">Facturas emitidas pendientes de cobro, agrupadas por días de retraso.</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href={toggleHref}
-              aria-pressed={includeLegacy}
-              className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-3.5 py-2 text-sm font-medium text-foreground hover:bg-muted"
-            >
-              {includeLegacy ? 'Ocultar facturas históricas' : 'Incluir facturas históricas'}
-            </Link>
-            <a
-              href={`/informes/antiguedad/csv${includeLegacy ? '?historicas=1' : ''}`}
-              className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-3.5 py-2 text-sm font-medium text-foreground hover:bg-muted"
-            >
-              <Download className="size-4" aria-hidden />
-              Exportar CSV
-            </a>
-          </div>
-        </div>
-      </div>
+      <Breadcrumbs items={[{ label: 'Informes', href: '/informes' }, { label: 'Antigüedad de saldos' }]} />
+      <PageHeader
+        title="Antigüedad de saldos"
+        description="Facturas emitidas pendientes de cobro, agrupadas por días de retraso."
+        actions={
+          <>
+            <Button variant="outline" asChild>
+              <Link href={toggleHref}>{includeLegacy ? 'Ocultar facturas históricas' : 'Incluir facturas históricas'}</Link>
+            </Button>
+            <Button variant="outline" asChild>
+              <a href={`/informes/antiguedad/csv${includeLegacy ? '?historicas=1' : ''}`}>
+                <Download data-icon="inline-start" aria-hidden />
+                Exportar CSV
+              </a>
+            </Button>
+          </>
+        }
+      />
 
       {includeLegacy ? null : (
         <Alert tone="info">

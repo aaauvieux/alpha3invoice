@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
-export const SETTINGS_TABS = [
+const SETTINGS_TABS = [
   { href: '/configuracion/empresa', label: 'Empresa' },
   { href: '/configuracion/documentos', label: 'Documentos' },
   { href: '/configuracion/usuarios', label: 'Usuarios' },

@@ -15,7 +15,7 @@ export type LineInput = {
   surcharge_rate: number
 }
 
-export type BreakdownRow = {
+type BreakdownRow = {
   vat_rate: number
   surcharge_rate: number
   base: number

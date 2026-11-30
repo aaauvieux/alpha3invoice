@@ -1,7 +1,6 @@
 import 'server-only'
-import Link from 'next/link'
+import { Breadcrumbs } from '@/components/breadcrumbs'
 import { notFound, redirect } from 'next/navigation'
-import { ChevronLeft } from 'lucide-react'
 import * as z from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { getActiveTenant } from '@/lib/tenant'
@@ -50,10 +49,7 @@ export async function DocumentDetailView({ id, allowed }: { id: string; allowed:
     return (
       <div className="mx-auto max-w-6xl space-y-6">
         <div className="space-y-2">
-          <Link href={listPath} className="inline-flex items-center gap-1 text-sm text-zinc-600 hover:text-zinc-900 dark:text-zinc-300">
-            <ChevronLeft className="size-4" aria-hidden />
-            {KIND_PLURAL[kind]}
-          </Link>
+          <Breadcrumbs items={[{ label: KIND_PLURAL[kind], href: listPath }, { label: `Borrador de ${KIND_LABEL[kind].toLowerCase()}` }]} />
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-semibold tracking-tight text-foreground">Borrador de {KIND_LABEL[kind].toLowerCase()}</h1>
             <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-400/15 dark:text-slate-200">

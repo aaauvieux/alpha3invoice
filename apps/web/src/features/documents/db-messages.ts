@@ -3,7 +3,7 @@
 // Si no coincide con ninguno, se usa la traducción por palabras clave de actions.ts.
 //
 // TODO: rellenar con los textos exactos de la base de datos.
-export const KNOWN_DB_MESSAGES: readonly string[] = []
+const KNOWN_DB_MESSAGES: readonly string[] = []
 
 // Devuelve el mensaje de la BD (sin espacios sobrantes) si contiene un texto conocido,
 // o null si no hay coincidencia.

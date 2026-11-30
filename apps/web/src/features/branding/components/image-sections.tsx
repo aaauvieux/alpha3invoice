@@ -1,5 +1,6 @@
 'use client'
 
+import { useActionFeedback } from '@/lib/action-feedback'
 import { useActionState, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { SubmitButton } from '@/components/ui/submit-button'
@@ -49,8 +50,11 @@ function ResultMessages({ state }: { state: BrandingState }) {
 
 export function BackgroundSection({ docType, canEdit, kind }: { docType: DocType; canEdit: boolean; kind: ImageKind }) {
   const [uploadState, uploadAction] = useActionState(uploadBackground, null)
+  useActionFeedback(uploadState)
   const [removeState, removeAction] = useActionState(removeBackground, null)
+  useActionFeedback(removeState)
   const [importState, importAction] = useActionState(importLegacyBackground, null)
+  useActionFeedback(importState)
   const guard = useFileSizeGuard()
 
   return (
@@ -119,7 +123,9 @@ export function BackgroundSection({ docType, canEdit, kind }: { docType: DocType
 
 export function LogoSection({ canEdit, kind }: { canEdit: boolean; kind: ImageKind }) {
   const [uploadState, uploadAction] = useActionState(uploadLogo, null)
+  useActionFeedback(uploadState)
   const [importState, importAction] = useActionState(importLegacyLogo, null)
+  useActionFeedback(importState)
   const guard = useFileSizeGuard()
 
   return (

@@ -2,8 +2,8 @@
 import sharp from 'sharp'
 import { aspectRatioDiffersFromA4 } from './geometry'
 
-export const BACKGROUND_BOX = { width: 2480, height: 3508 } as const
-export const LOGO_BOX = { width: 1000, height: 1200 } as const
+const BACKGROUND_BOX = { width: 2480, height: 3508 } as const
+const LOGO_BOX = { width: 1000, height: 1200 } as const
 const JPEG_QUALITY = 85
 
 export type ProcessedImage = {

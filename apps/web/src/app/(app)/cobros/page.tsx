@@ -1,4 +1,6 @@
 import { Suspense } from 'react'
+import { DateField } from '@/components/ui/date-field'
+import { SelectField } from '@/components/ui/field'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
@@ -8,8 +10,8 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/empty-state'
 import { Pagination } from '@/components/pagination'
+import { Amount, DataTable } from '@/components/data-table'
 import { SearchInput } from '@/components/search-input'
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { PaymentBadge } from '@/features/payments/components/payment-badge'
 import { PAYMENT_METHODS, methodLabel, receiptStatusBadge } from '@/features/payments/status'
 import { PAYMENTS_PAGE_SIZE, listReceipts, type ReceiptFilters } from '@/features/payments/queries'
@@ -103,22 +105,15 @@ async function Cobros({ searchParams }: { searchParams: SearchParams }) {
 
       <form method="get" action="/cobros" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto]">
         <SearchInput initialQuery={filters.q} placeholder="Buscar por número o referencia" label="Buscar cobros" />
-        <label className="flex items-center gap-2 text-sm text-muted-foreground">
-          Desde
-          <input type="date" name="desde" defaultValue={filters.desde} className="rounded-lg border border-input bg-background px-2.5 py-2 text-sm text-foreground" />
-        </label>
-        <label className="flex items-center gap-2 text-sm text-muted-foreground">
-          Hasta
-          <input type="date" name="hasta" defaultValue={filters.hasta} className="rounded-lg border border-input bg-background px-2.5 py-2 text-sm text-foreground" />
-        </label>
-        <select name="metodo" defaultValue={filters.metodo} aria-label="Medio de pago" className="rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground">
-          <option value="">Todos los medios</option>
-          {PAYMENT_METHODS.map((m) => (
-            <option key={m.value} value={m.value}>
-              {m.label}
-            </option>
-          ))}
-        </select>
+        <DateField id="cobros-desde" name="desde" label="Desde" defaultValue={filters.desde} />
+        <DateField id="cobros-hasta" name="hasta" label="Hasta" defaultValue={filters.hasta} />
+        <SelectField
+          id="cobros-metodo"
+          name="metodo"
+          label="Medio de pago"
+          defaultValue={filters.metodo}
+          options={[{ value: '', label: 'Todos los medios' }, ...PAYMENT_METHODS.map((m) => ({ value: m.value, label: m.label }))]}
+        />
         <div className="flex gap-2">
           {filters.estado !== 'todos' ? <input type="hidden" name="estado" value={filters.estado} /> : null}
           {filters.cliente ? <input type="hidden" name="cliente" value={filters.cliente} /> : null}
@@ -140,56 +135,51 @@ async function Cobros({ searchParams }: { searchParams: SearchParams }) {
           }
         />
       ) : (
-        <Card className="gap-0 overflow-hidden p-0">
-          <div className="max-h-[70vh] overflow-auto">
-            <Table>
-              <TableHeader className="sticky top-0 z-10 bg-card">
-                <TableRow className="hover:bg-transparent">
-                  <TableHead scope="col">Número</TableHead>
-                  <TableHead scope="col">Fecha</TableHead>
-                  <TableHead scope="col">Cliente</TableHead>
-                  <TableHead scope="col">Medio</TableHead>
-                  <TableHead scope="col" className="text-right">Importe</TableHead>
-                  <TableHead scope="col" className="text-right">Aplicado</TableHead>
-                  <TableHead scope="col" className="text-right">Saldo a favor</TableHead>
-                  <TableHead scope="col">Estado</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((row) => (
-                  <TableRow key={row.id} className="relative">
-                    <TableCell className="num font-medium text-foreground">
-                      <Link href={`/cobros/${row.id}`} className="after:absolute after:inset-0 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-                        {row.fullNumber ?? 'Sin número'}
-                      </Link>
-                    </TableCell>
-                    <TableCell className="num text-muted-foreground">{row.paymentDate ? formatDateOnly(row.paymentDate) : '—'}</TableCell>
-                    <TableCell className={row.customerName ? 'max-w-56 truncate' : 'max-w-56 truncate italic text-muted-foreground'}>
-                      {customerLabel(row.customerName)}
-                    </TableCell>
-                    <TableCell>{methodLabel(row.method)}</TableCell>
-                    <TableCell className="num text-right font-medium">{formatCurrency(row.amount)}</TableCell>
-                    <TableCell className="num text-right">{formatCurrency(row.applied)}</TableCell>
-                    <TableCell className="num text-right">{formatCurrency(row.unapplied)}</TableCell>
-                    <TableCell>
-                      <PaymentBadge info={receiptStatusBadge(row.status)} />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-              <TableFooter>
-                <TableRow className="hover:bg-transparent">
-                  <TableCell colSpan={4} className="font-medium text-muted-foreground">Totales del listado</TableCell>
-                  <TableCell className="num text-right font-medium">{formatCurrency(totals.amount)}</TableCell>
-                  <TableCell className="num text-right font-medium">{formatCurrency(totals.applied)}</TableCell>
-                  <TableCell className="num text-right font-medium">{formatCurrency(totals.unapplied)}</TableCell>
-                  <TableCell />
-                </TableRow>
-              </TableFooter>
-            </Table>
-          </div>
-          <Pagination page={filters.page} pageSize={PAYMENTS_PAGE_SIZE} total={total} hrefFor={(page) => hrefWith(current, { page: String(page) })} />
-        </Card>
+        <div className="space-y-3">
+          <DataTable
+            caption="Listado de cobros"
+            columns={[
+              { key: 'date', header: 'Fecha' },
+              { key: 'customer', header: 'Cliente' },
+              { key: 'method', header: 'Medio', hideOnMobile: true },
+              { key: 'amount', header: 'Importe', align: 'right' },
+              { key: 'applied', header: 'Aplicado', align: 'right', hideOnMobile: true },
+              { key: 'unapplied', header: 'Saldo a favor', align: 'right', hideOnMobile: true },
+              { key: 'status', header: 'Estado' },
+            ]}
+            rows={rows.map((row) => ({
+              id: row.id,
+              href: `/cobros/${row.id}`,
+              primary: row.fullNumber ?? 'Sin número',
+              cells: {
+                date: row.paymentDate ? formatDateOnly(row.paymentDate) : '—',
+                customer: customerLabel(row.customerName),
+                method: methodLabel(row.method),
+                amount: <Amount value={row.amount} />,
+                applied: <Amount value={row.applied} />,
+                unapplied: <Amount value={row.unapplied} />,
+                status: <PaymentBadge info={receiptStatusBadge(row.status)} />,
+              },
+              mobile: {
+                subtitle: customerLabel(row.customerName),
+                meta: row.paymentDate ? formatDateOnly(row.paymentDate) : '—',
+                amount: <Amount value={row.amount} />,
+                status: <PaymentBadge info={receiptStatusBadge(row.status)} />,
+              },
+            }))}
+            summary={
+              <p className="text-sm text-muted-foreground">
+                Totales del listado: importe <span className="num font-medium text-foreground">{formatCurrency(totals.amount)}</span> · aplicado{' '}
+                <span className="num font-medium text-foreground">{formatCurrency(totals.applied)}</span> · saldo a favor{' '}
+                <span className="num font-medium text-foreground">{formatCurrency(totals.unapplied)}</span>
+              </p>
+            }
+            empty={null}
+          />
+          <Card className="overflow-hidden p-0">
+            <Pagination page={filters.page} pageSize={PAYMENTS_PAGE_SIZE} total={total} hrefFor={(page) => hrefWith(current, { page: String(page) })} />
+          </Card>
+        </div>
       )}
     </div>
   )

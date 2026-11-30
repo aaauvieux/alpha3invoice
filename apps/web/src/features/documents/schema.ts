@@ -7,8 +7,7 @@ import { REASON_MAX } from './rectification'
 // Esquema compartido cliente-servidor. Los importes llegan como texto (tal como los escribe
 // el usuario) y se convierten con parseDecimal. No importar nada de servidor aquí.
 
-export const INVOICE_TYPES = ['F1', 'F2'] as const
-export type InvoiceType = (typeof INVOICE_TYPES)[number]
+type InvoiceType = 'F1' | 'F2'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -37,7 +36,7 @@ export type DraftFields = {
   lines: LineFields[]
 }
 
-export type ParsedLine = {
+type ParsedLine = {
   id: string | null
   product_id: string | null
   description: string
@@ -80,7 +79,7 @@ const lineSchema = z.object({
   surcharge_rate: z.string(),
 })
 
-export const draftSchema = z.object({
+const draftSchema = z.object({
   id: optionalUuid,
   customer_id: optionalUuid,
   invoice_type: z.string().nullable(),
@@ -96,7 +95,7 @@ export const draftSchema = z.object({
 export type IssuePathErrors = Record<string, string[]>
 
 // Convierte errores de Zod en un mapa "ruta" -> mensajes, p. ej. "lines.2.quantity".
-export function pathErrorsOf(error: z.ZodError): IssuePathErrors {
+function pathErrorsOf(error: z.ZodError): IssuePathErrors {
   const out: IssuePathErrors = {}
   for (const issue of error.issues) {
     const key = issue.path.map(String).join('.') || 'form'

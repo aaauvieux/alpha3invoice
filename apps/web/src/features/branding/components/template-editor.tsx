@@ -1,5 +1,10 @@
 'use client'
 
+import { useActionFeedback } from '@/lib/action-feedback'
+import { CheckboxField } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { useGuardOnSuccess } from '@/components/ui/form-guard'
 import { useActionState, useEffect, useState } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { SubmitButton } from '@/components/ui/submit-button'
@@ -7,7 +12,7 @@ import { saveTemplateSettings } from '../actions'
 import { FOOTER_MAX_LENGTH, MARGIN_MAX_MM, MARGIN_MIN_MM, parseMm } from '../schema'
 import { isHexColor, type DocType } from '../template'
 
-export type TemplateEditorInitial = {
+type TemplateEditorInitial = {
   top: number
   bottom: number
   left: number
@@ -65,6 +70,8 @@ export function TemplateEditor({ docType, readOnlyMessage, initial, accentFallba
   const [footer, setFooter] = useState(initial.footer ?? '')
   const [showLogo, setShowLogo] = useState(initial.showLogo)
   const [state, formAction] = useActionState(saveTemplateSettings, null)
+  useActionFeedback(state)
+  useGuardOnSuccess(state)
 
   const [previewSrc, setPreviewSrc] = useState(() => {
     const query = previewQuery(docType, margins, accent, footer, showLogo)
@@ -133,14 +140,14 @@ export function TemplateEditor({ docType, readOnlyMessage, initial, accentFallba
                 onChange={(event) => setAccent(event.target.value)}
                 className="h-9 w-12 cursor-pointer rounded-md border border-zinc-300 bg-white p-1"
               />
-              <input
+              <Input
                 id="accent_color"
                 name="accent_color"
                 value={accent}
                 onChange={(event) => setAccent(event.target.value)}
                 placeholder={accentFallback}
                 aria-invalid={Boolean(fieldError('accent_color'))}
-                className="block w-32 rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 aria-[invalid=true]:border-red-600"
+                className="w-32 font-mono"
               />
               {accent ? (
                 <button
@@ -163,7 +170,7 @@ export function TemplateEditor({ docType, readOnlyMessage, initial, accentFallba
             <label htmlFor="footer_text" className="block text-sm font-medium text-zinc-800">
               Texto de pie
             </label>
-            <textarea
+            <Textarea
               id="footer_text"
               name="footer_text"
               rows={3}
@@ -171,7 +178,6 @@ export function TemplateEditor({ docType, readOnlyMessage, initial, accentFallba
               value={footer}
               onChange={(event) => setFooter(event.target.value)}
               aria-invalid={Boolean(fieldError('footer_text'))}
-              className="block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 aria-[invalid=true]:border-red-600"
             />
             <div className="flex justify-between text-sm">
               {fieldError('footer_text') ? (
@@ -185,16 +191,7 @@ export function TemplateEditor({ docType, readOnlyMessage, initial, accentFallba
             </div>
           </div>
 
-          <label className="flex items-center gap-3 text-sm text-zinc-800">
-            <input
-              type="checkbox"
-              name="show_logo"
-              checked={showLogo}
-              onChange={(event) => setShowLogo(event.target.checked)}
-              className="size-4 rounded border-zinc-300"
-            />
-            Mostrar el logo de la empresa
-          </label>
+          <CheckboxField id="show_logo" name="show_logo" label="Mostrar el logo de la empresa" checked={showLogo} onCheckedChange={setShowLogo} />
         </fieldset>
 
         {readOnlyMessage ? (
@@ -203,14 +200,16 @@ export function TemplateEditor({ docType, readOnlyMessage, initial, accentFallba
           <div className="space-y-3">
             {state?.error ? <Alert tone="error">{state.error}</Alert> : null}
             {state?.success ? <Alert tone="success">{state.success}</Alert> : null}
-            <div className="sm:w-56">
-              <SubmitButton pendingLabel="Guardando…">Guardar plantilla</SubmitButton>
+            <div className="sticky bottom-0 z-10 -mx-4 flex justify-end border-t border-border bg-background/95 px-4 py-4 backdrop-blur sm:-mx-6 sm:px-6">
+              <div className="sm:w-56">
+                <SubmitButton pendingLabel="Guardando…">Guardar plantilla</SubmitButton>
+              </div>
             </div>
           </div>
         )}
       </form>
 
-      <div className="space-y-3">
+      <div className="space-y-3" data-guard-ignore>
         <p className="text-sm font-medium text-zinc-800">Vista previa</p>
         {previewSrc ? (
           <iframe
@@ -252,7 +251,7 @@ function MarginField({
           {label}
         </label>
         <div className="flex items-center gap-1.5">
-          <input
+          <Input
             id={name}
             name={name}
             type="text"
@@ -260,7 +259,7 @@ function MarginField({
             value={value}
             onChange={(event) => onChange(event.target.value)}
             aria-invalid={Boolean(error)}
-            className="w-20 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-right text-sm text-zinc-900 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 aria-[invalid=true]:border-red-600"
+            className="h-8 w-20 text-right font-mono tabular-nums"
           />
           <span className="text-sm text-zinc-500">mm</span>
         </div>

@@ -8,7 +8,7 @@ export function addDaysYmd(ymd: string, days: number): string | null {
   return date.toISOString().slice(0, 10)
 }
 
-export const QUOTE_VALID_DAYS = 30
+const QUOTE_VALID_DAYS = 30
 
 export function defaultValidUntil(issueYmd: string): string | null {
   return addDaysYmd(issueYmd, QUOTE_VALID_DAYS)

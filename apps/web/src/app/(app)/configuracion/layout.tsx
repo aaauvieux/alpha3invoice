@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { PageHeader } from '@/components/page-header'
 import { SettingsTabs } from '@/features/configuracion/components/settings-tabs'
 
 // Layout compartido de Configuración. Sólo envuelve las páginas de /configuracion/*;
@@ -7,7 +8,7 @@ export default function ConfiguracionLayout({ children }: { children: ReactNode 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <header className="space-y-4">
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Configuración</h1>
+        <PageHeader title="Configuración" description="Empresa, documentos, impuestos y usuarios de tu cuenta." />
         <SettingsTabs />
       </header>
       {children}

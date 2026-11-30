@@ -1,5 +1,6 @@
 'use client'
 
+import { useActionFeedback } from '@/lib/action-feedback'
 import { useActionState } from 'react'
 import Link from 'next/link'
 import { Alert } from '@/components/ui/alert'
@@ -9,6 +10,7 @@ import { login } from '../actions'
 
 export function LoginForm({ next, initialError }: { next: string; initialError?: string }) {
   const [state, formAction] = useActionState(login, null)
+  useActionFeedback(state)
   const fe = state?.fieldErrors
 
   return (

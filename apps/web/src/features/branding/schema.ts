@@ -46,8 +46,6 @@ export const templateSettingsSchema = z.object({
   show_logo: z.boolean(),
 })
 
-export type TemplateSettings = z.output<typeof templateSettingsSchema>
-
 // Tipo de IVA por defecto: decimal con coma o punto, 0–100.
 export function parseVatRate(value: string): number | null {
   const normalized = value.trim()

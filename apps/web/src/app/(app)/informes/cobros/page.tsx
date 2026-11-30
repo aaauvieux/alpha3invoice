@@ -1,10 +1,9 @@
 import { Suspense } from 'react'
-import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { Download } from 'lucide-react'
 import { Card } from '@/components/ui/card'
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Amount, DataTable, SummaryGrid } from '@/components/data-table'
 import { formatCurrency } from '@/lib/format'
 import { todayInMadrid } from '@/lib/dates'
 import { getActiveTenant } from '@/lib/tenant'
@@ -122,81 +121,51 @@ async function CobrosInforme({ searchParams }: { searchParams: SearchParams }) {
       )}
 
       <Section title="Por medio de pago" note="Incluye el saldo a favor que aún no está aplicado a facturas.">
-        <Card className="gap-0 overflow-hidden p-0">
-          {methods.length === 0 ? (
-            <p className="p-6 text-center text-sm text-muted-foreground">No hay cobros en este periodo.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead scope="col">Medio de pago</TableHead>
-                    <TableHead scope="col" className="text-right">Nº cobros</TableHead>
-                    <TableHead scope="col" className="text-right">Importe</TableHead>
-                    <TableHead scope="col" className="text-right">% del total</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {methods.map((row) => (
-                    <TableRow key={row.method}>
-                      <TableCell className="font-medium">{methodLabel(row.method)}</TableCell>
-                      <TableCell className="num text-right">{row.count}</TableCell>
-                      <TableCell className="num text-right font-medium">{formatCurrency(row.amount)}</TableCell>
-                      <TableCell className="num text-right">{(row.share * 100).toLocaleString('es-ES', { maximumFractionDigits: 1 })} %</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-                <TableFooter>
-                  <TableRow>
-                    <TableCell className="font-semibold">Total</TableCell>
-                    <TableCell className="num text-right font-semibold">{payments.length}</TableCell>
-                    <TableCell className="num text-right font-semibold">{formatCurrency(collected)}</TableCell>
-                    <TableCell className="num text-right font-semibold">100 %</TableCell>
-                  </TableRow>
-                </TableFooter>
-              </Table>
-            </div>
-          )}
-        </Card>
+        <DataTable
+          caption="Cobros por medio de pago"
+          columns={[
+            { key: 'method', header: 'Medio de pago' },
+            { key: 'count', header: 'Nº cobros', align: 'right' },
+            { key: 'amount', header: 'Importe', align: 'right' },
+            { key: 'share', header: '% del total', align: 'right', hideOnMobile: true },
+          ]}
+          rows={methods.map((row) => ({
+            id: row.method,
+            primary: methodLabel(row.method),
+            cells: {
+              count: String(row.count),
+              amount: <Amount value={row.amount} />,
+              share: `${(row.share * 100).toLocaleString('es-ES', { maximumFractionDigits: 1 })} %`,
+            },
+            mobile: { meta: `${row.count} cobros`, amount: <Amount value={row.amount} /> },
+          }))}
+          summary={<SummaryGrid items={[{ label: 'Total cobrado', value: formatCurrency(collected) }, { label: 'Cobros', value: String(payments.length) }]} />}
+          empty={<p className="p-6 text-center text-sm text-muted-foreground">No hay cobros en este periodo.</p>}
+        />
       </Section>
 
       <Section title="Clientes que más tardan en pagar" note="Días medios ponderados por importe, sólo cobros imputados a facturas.">
-        <Card className="gap-0 overflow-hidden p-0">
-          {slow.length === 0 ? (
-            <p className="p-6 text-center text-sm text-muted-foreground">No hay cobros imputados a facturas en este periodo.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead scope="col">Cliente</TableHead>
-                    <TableHead scope="col" className="text-right">Nº cobros</TableHead>
-                    <TableHead scope="col" className="text-right">Cobrado</TableHead>
-                    <TableHead scope="col" className="text-right">Días medios</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {slow.map((row) => (
-                    <TableRow key={row.key || 'final'}>
-                      <TableCell className="font-medium">
-                        {row.key ? (
-                          <Link href={`/clientes/${row.key}?tab=cuenta`} className="text-brand underline-offset-4 hover:underline">
-                            {row.name}
-                          </Link>
-                        ) : (
-                          <span className="italic text-muted-foreground">{row.name}</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="num text-right">{row.count}</TableCell>
-                      <TableCell className="num text-right">{formatCurrency(row.collected)}</TableCell>
-                      <TableCell className="num text-right font-medium">{row.weightedDaysToPay.toLocaleString('es-ES')} días</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </Card>
+        <DataTable
+          caption="Clientes que más tardan en pagar"
+          columns={[
+            { key: 'name', header: 'Cliente' },
+            { key: 'count', header: 'Nº cobros', align: 'right', hideOnMobile: true },
+            { key: 'collected', header: 'Cobrado', align: 'right' },
+            { key: 'days', header: 'Días medios', align: 'right' },
+          ]}
+          rows={slow.map((row) => ({
+            id: row.key || 'final',
+            href: row.key ? `/clientes/${row.key}?tab=cuenta` : undefined,
+            primary: row.name,
+            cells: {
+              count: String(row.count),
+              collected: <Amount value={row.collected} />,
+              days: `${row.weightedDaysToPay.toLocaleString('es-ES')} días`,
+            },
+            mobile: { meta: `${row.weightedDaysToPay.toLocaleString('es-ES')} días medios`, amount: <Amount value={row.collected} /> },
+          }))}
+          empty={<p className="p-6 text-center text-sm text-muted-foreground">No hay cobros imputados a facturas en este periodo.</p>}
+        />
       </Section>
     </ReportShell>
   )

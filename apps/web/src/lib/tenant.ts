@@ -6,7 +6,7 @@ import { TENANT_COOKIE, TENANT_COOKIE_MAX_AGE } from '@/lib/tenant-cookie'
 
 export type TenantRole = 'owner' | 'admin' | 'member'
 
-export type TenantSummary = {
+type TenantSummary = {
   id: string
   legal_name: string
   nif: string

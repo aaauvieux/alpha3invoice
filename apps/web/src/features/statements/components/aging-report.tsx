@@ -4,10 +4,9 @@ import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { ArrowDownWideNarrow } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Amount, DataTable, SummaryGrid } from '@/components/data-table'
 import { formatCurrency } from '@/lib/format'
 import { formatDateOnly } from '@/lib/dates'
 import { customerLabel } from '../../documents/simplified'
@@ -66,75 +65,60 @@ export function AgingReport({ rows, includeLegacy }: { rows: AgingRow[]; include
         </div>
       </div>
 
-      <Card className="gap-0 overflow-hidden p-0">
-        {list.length === 0 ? (
+      <DataTable
+        caption="Antigüedad de saldos por cliente"
+        columns={[
+          { key: 'total', header: 'Total', align: 'right' },
+          ...BUCKETS.map((bucket) => ({ key: bucket, header: BUCKET_LABELS[bucket], align: 'right' as const, hideOnMobile: true })),
+          { key: 'count', header: 'Facturas', align: 'right', hideOnMobile: true },
+        ]}
+        rows={list.map((item) => ({
+          id: item.customerId || 'sin-cliente',
+          href: item.customerId ? `/clientes/${item.customerId}?tab=cuenta` : undefined,
+          primary: customerLabel(item.customerName),
+          cells: {
+            total: <Amount value={item.total} />,
+            ...Object.fromEntries(
+              BUCKETS.map((bucket) => [
+                bucket,
+                item.buckets[bucket] > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setSelection({ customerId: item.customerId, customerName: item.customerName, bucket })}
+                    aria-label={`${customerLabel(item.customerName)}, ${BUCKET_LABELS[bucket]} días: ${formatCurrency(item.buckets[bucket])}. Ver facturas`}
+                    className="num underline-offset-4 hover:text-brand hover:underline"
+                  >
+                    {formatCurrency(item.buckets[bucket])}
+                  </button>
+                ) : (
+                  <span className="num text-muted-foreground">—</span>
+                ),
+              ])
+            ),
+            count: String(item.count),
+          },
+          mobile: {
+            subtitle: BUCKETS.filter((bucket) => item.buckets[bucket] > 0 && bucket !== 'current')
+              .map((bucket) => `${BUCKET_LABELS[bucket]}: ${formatCurrency(item.buckets[bucket])}`)
+              .join(' · ') || undefined,
+            meta: `${item.count} facturas`,
+            amount: <Amount value={item.total} />,
+          },
+        }))}
+        summary={
+          <SummaryGrid
+            items={[
+              ...BUCKETS.map((bucket) => ({ label: BUCKET_LABELS[bucket], value: formatCurrency(totals[bucket]) })),
+              { label: 'Total', value: formatCurrency(totals.total) },
+            ]}
+          />
+        }
+        empty={
           <p className="p-6 text-center text-sm text-muted-foreground">
             {rows.length === 0 ? 'No hay facturas con saldo pendiente.' : 'Ningún cliente coincide con la búsqueda.'}
           </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead scope="col">Cliente</TableHead>
-                  {BUCKETS.map((bucket) => (
-                    <TableHead key={bucket} scope="col" className="text-right">
-                      {BUCKET_LABELS[bucket]}
-                    </TableHead>
-                  ))}
-                  <TableHead scope="col" className="text-right">Total</TableHead>
-                  <TableHead scope="col" className="text-right">Facturas</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {list.map((item) => (
-                  <TableRow key={item.customerId || 'sin-cliente'}>
-                    <TableCell className="font-medium">
-                      {item.customerId ? (
-                        <Link href={`/clientes/${item.customerId}?tab=cuenta`} className="text-brand underline-offset-4 hover:underline">
-                          {customerLabel(item.customerName)}
-                        </Link>
-                      ) : (
-                        <span className="italic text-muted-foreground">{customerLabel(item.customerName)}</span>
-                      )}
-                    </TableCell>
-                    {BUCKETS.map((bucket) => (
-                      <TableCell key={bucket} className="text-right">
-                        {item.buckets[bucket] > 0 ? (
-                          <button
-                            type="button"
-                            onClick={() => setSelection({ customerId: item.customerId, customerName: item.customerName, bucket })}
-                            aria-label={`${customerLabel(item.customerName)}, ${BUCKET_LABELS[bucket]} días: ${formatCurrency(item.buckets[bucket])}. Ver facturas`}
-                            className="num underline-offset-4 hover:text-brand hover:underline"
-                          >
-                            {formatCurrency(item.buckets[bucket])}
-                          </button>
-                        ) : (
-                          <span className="num text-muted-foreground">—</span>
-                        )}
-                      </TableCell>
-                    ))}
-                    <TableCell className="num text-right font-medium">{formatCurrency(item.total)}</TableCell>
-                    <TableCell className="num text-right text-muted-foreground">{item.count}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-              <TableFooter>
-                <TableRow>
-                  <TableCell className="font-semibold">Total</TableCell>
-                  {BUCKETS.map((bucket) => (
-                    <TableCell key={bucket} className="num text-right font-semibold">
-                      {formatCurrency(totals[bucket])}
-                    </TableCell>
-                  ))}
-                  <TableCell className="num text-right font-semibold">{formatCurrency(totals.total)}</TableCell>
-                  <TableCell className="num text-right font-semibold">{totals.count}</TableCell>
-                </TableRow>
-              </TableFooter>
-            </Table>
-          </div>
-        )}
-      </Card>
+        }
+      />
 
       <Sheet open={selection !== null} onOpenChange={(open) => !open && setSelection(null)}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">

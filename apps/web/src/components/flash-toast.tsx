@@ -7,7 +7,7 @@ import { toast } from 'sonner'
 type Tone = 'success' | 'warning' | 'error'
 
 // Avisos tras una acción. Las acciones redirigen con ?flash=<código>; aquí se convierte en toast.
-export const FLASH_MESSAGES: Record<string, { tone: Tone; text: string }> = {
+const FLASH_MESSAGES: Record<string, { tone: Tone; text: string }> = {
   'cliente-creado': { tone: 'success', text: 'Cliente creado correctamente.' },
   'cliente-guardado': { tone: 'success', text: 'Cambios guardados.' },
   'cliente-activado': { tone: 'success', text: 'Cliente activado.' },

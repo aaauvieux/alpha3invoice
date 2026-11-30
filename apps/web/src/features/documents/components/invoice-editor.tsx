@@ -1,8 +1,10 @@
 'use client'
 
+import { runAction } from '@/lib/action-feedback'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useUnsavedChanges } from '@/components/ui/form-layout'
 import { ArrowDown, ArrowUp, Copy, Plus, Trash2 } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
@@ -21,6 +23,14 @@ import { computeTotals, sameTotals, type LineInput } from '../totals'
 import { exceedsLimit, FULL_INVOICE_HINT, formatEurosWhole, issueBlockers, ivaIncluidoOf, limitMessage } from '../simplified'
 import { effectiveTerms } from '../../payments/due-date'
 import { CustomerPicker, ProductPicker } from './pickers'
+import { DateField as SharedDateField } from '@/components/ui/date-field'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { CheckboxField, SelectField } from '@/components/ui/field'
+import { Label } from '@/components/ui/label'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Textarea } from '@/components/ui/textarea'
+import { MoneyField } from '@/components/ui/money-input'
+import { formatMoneyOnBlur } from '@/lib/money-input'
 
 export type EditorLine = {
   key: string
@@ -64,7 +74,7 @@ function emitLabel(kind: DocKind): string {
   return { invoice: 'Emitir factura', credit_note: 'Emitir rectificativa', quote: 'Emitir presupuesto', delivery_note: 'Emitir albarán' }[kind]
 }
 
-export type RateOption = { id: string; label: string; rate: number }
+type RateOption = { id: string; label: string; rate: number }
 
 export type ServerTotals = {
   totals: DbTotals
@@ -127,7 +137,7 @@ function decimalText(value: number): string {
   return String(value).replace('.', ',')
 }
 
-export function emptyLine(vatDefault: string): EditorLine {
+function emptyLine(vatDefault: string): EditorLine {
   return {
     key: newKey(),
     id: null,
@@ -141,7 +151,7 @@ export function emptyLine(vatDefault: string): EditorLine {
   }
 }
 
-export function lineFromProduct(product: ProductHit): EditorLine {
+function lineFromProduct(product: ProductHit): EditorLine {
   return {
     key: newKey(),
     id: null,
@@ -204,6 +214,8 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
   const vatDefault = vatFallback ? decimalText(vatFallback.rate) : '21'
 
   const [documentId, setDocumentId] = useState<string | null>(props.documentId)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const { markSaved } = useUnsavedChanges(rootRef)
   const [header, setHeader] = useState<EditorHeader>(props.header)
   const [lines, setLines] = useState<EditorLine[]>(props.lines)
   const [showSurcharge, setShowSurcharge] = useState(props.initialSurcharge)
@@ -318,7 +330,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
   async function save(): Promise<string | null> {
     setBusy('save')
     setMessage(null)
-    const result = await saveDraft(payload())
+    const result = await runAction(() => saveDraft(payload()), 'Borrador guardado.')
     setBusy(null)
 
     if (!result.ok) {
@@ -328,6 +340,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
     }
 
     setFieldErrors({})
+    markSaved('success')
     setDocumentId(result.id)
     setServerTotals({ totals: result.totals, breakdown: result.breakdown })
     if (result.isNew) {
@@ -346,7 +359,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
       setIssueError('Corrige los errores del borrador antes de emitir.')
       return
     }
-    const result = await issueInvoice({ id, issue_date: issueDate })
+    const result = await runAction(() => issueInvoice({ id, issue_date: issueDate }), 'Documento emitido.')
     setBusy(null)
     if (!result.ok) setIssueError(result.error)
   }
@@ -354,7 +367,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
   async function handleDelete() {
     if (!documentId) return
     setBusy('delete')
-    const result = await deleteDraft(documentId)
+    const result = await runAction(() => deleteDraft(documentId), 'Borrador eliminado.')
     setBusy(null)
     if (!result.ok) setMessage({ tone: 'error', text: result.error })
   }
@@ -362,7 +375,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
   async function handleDuplicate() {
     if (!documentId) return
     setBusy('duplicate')
-    const result = await duplicateInvoice(documentId)
+    const result = await runAction(() => duplicateInvoice(documentId), 'Documento duplicado.')
     setBusy(null)
     if (!result.ok) setMessage({ tone: 'error', text: result.error })
   }
@@ -371,7 +384,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
   const headerError = (field: string) => fieldErrors[field]?.[0]
 
   return (
-    <div className="space-y-8">
+    <div ref={rootRef} className="space-y-8">
       {message ? <Alert tone={message.tone === 'success' ? 'success' : message.tone === 'error' ? 'error' : 'info'}>{message.text}</Alert> : null}
 
       {props.kind === 'invoice' ? (
@@ -472,7 +485,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
           <label htmlFor="notes" className="block text-sm font-medium text-zinc-800">
             Notas
           </label>
-          <textarea
+          <Textarea
             id="notes"
             rows={2}
             maxLength={2000}
@@ -503,15 +516,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-sm text-zinc-700">
-            <input
-              type="checkbox"
-              checked={showSurcharge}
-              onChange={(event) => toggleSurcharge(event.target.checked)}
-              className="size-4 accent-zinc-900"
-            />
-            Recargo de equivalencia
-          </label>
+          <CheckboxField id="surcharge-toggle" label="Recargo de equivalencia" checked={showSurcharge} onCheckedChange={toggleSurcharge} />
 
           {lines.length === 0 ? (
             <p className="rounded-lg border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500">
@@ -559,29 +564,21 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
                           <NumberCell label={`Descuento línea ${index + 1}`} value={line.discount_pct} onChange={(v) => updateLine(line.key, { discount_pct: v })} error={lineErrors(index, 'discount_pct')} />
                         </td>
                         <td className="w-32 px-2 py-2">
-                          <select
+                          <CellSelect
+                            label={`IVA línea ${index + 1}`}
                             value={line.vat_rate}
-                            onChange={(event) => updateLine(line.key, { vat_rate: event.target.value })}
-                            aria-label={`IVA línea ${index + 1}`}
-                            className={inputClass}
-                          >
-                            {rateOptions(props.vatRates, line.vat_rate).map((option) => (
-                              <option key={option.value} value={option.value}>{option.label}</option>
-                            ))}
-                          </select>
+                            options={rateOptions(props.vatRates, line.vat_rate)}
+                            onChange={(v) => updateLine(line.key, { vat_rate: v })}
+                          />
                         </td>
                         {showSurcharge ? (
                           <td className="w-32 px-2 py-2">
-                            <select
+                            <CellSelect
+                              label={`Recargo línea ${index + 1}`}
                               value={line.surcharge_rate}
-                              onChange={(event) => updateLine(line.key, { surcharge_rate: event.target.value })}
-                              aria-label={`Recargo línea ${index + 1}`}
-                              className={inputClass}
-                            >
-                              {rateOptions([{ id: 'zero', label: 'Sin recargo', rate: 0 }, ...props.surchargeRates], line.surcharge_rate).map((option) => (
-                                <option key={option.value} value={option.value}>{option.label}</option>
-                              ))}
-                            </select>
+                              options={rateOptions([{ id: 'zero', label: 'Sin recargo', rate: 0 }, ...props.surchargeRates], line.surcharge_rate)}
+                              onChange={(v) => updateLine(line.key, { surcharge_rate: v })}
+                            />
                           </td>
                         ) : null}
                         <td className="whitespace-nowrap px-2 py-2 pt-3 text-right tabular-nums text-zinc-800">
@@ -750,27 +747,20 @@ function TypeSelector({
   return (
     <fieldset className="space-y-3">
       <legend className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Tipo de factura</legend>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <RadioGroup value={value} onValueChange={onChange} className="grid gap-3 sm:grid-cols-2">
         {options.map((option) => (
           <label
             key={option.value}
             className="flex cursor-pointer gap-3 rounded-xl border border-border bg-card p-4 has-checked:border-brand has-checked:bg-accent has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
           >
-            <input
-              type="radio"
-              name="invoice_type"
-              value={option.value}
-              checked={value === option.value}
-              onChange={() => onChange(option.value)}
-              className="mt-1 size-4 accent-brand"
-            />
+            <RadioGroupItem id={`invoice-type-${option.value}`} value={option.value} className="mt-1" />
             <span className="min-w-0 space-y-1">
               <span className="block text-sm font-medium text-foreground">{option.label}</span>
               <span className="block text-sm text-muted-foreground">{option.description}</span>
             </span>
           </label>
         ))}
-      </div>
+      </RadioGroup>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
     </fieldset>
   )
@@ -877,13 +867,7 @@ function DateField({
   error?: string
   hint?: string
 }) {
-  return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium text-zinc-800">{label}</label>
-      <input id={id} type="date" value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={Boolean(error)} className={inputClass} />
-      {error ? <p className="text-sm text-red-700">{error}</p> : hint ? <p className="text-sm text-zinc-500">{hint}</p> : null}
-    </div>
-  )
+  return <SharedDateField id={id} name={id} label={label} value={value} onChange={onChange} errors={error ? [error] : undefined} hint={hint} />
 }
 
 function NumberField({
@@ -901,12 +885,24 @@ function NumberField({
   error?: string
   hint?: string
 }) {
+  return <MoneyField id={id} label={label} value={value} onChange={onChange} errors={error ? [error] : undefined} hint={hint} />
+}
+
+// Desplegable compacto para celdas de la tabla de líneas (teclado: flechas y primera letra).
+function CellSelect({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium text-zinc-800">{label}</label>
-      <input id={id} inputMode="decimal" value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={Boolean(error)} className={inputClass} />
-      {error ? <p className="text-sm text-red-700">{error}</p> : hint ? <p className="text-sm text-zinc-500">{hint}</p> : null}
-    </div>
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger aria-label={label} className="h-9 w-full text-sm">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 
@@ -927,9 +923,10 @@ function NumberCell({
         inputMode="decimal"
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        onBlur={() => onChange(formatMoneyOnBlur(value))}
         aria-label={label}
         aria-invalid={Boolean(error)}
-        className={`${inputClass} text-right tabular-nums`}
+        className={`${inputClass} text-right font-mono tabular-nums`}
       />
       {error ? <CellError text={error} /> : null}
     </>
@@ -993,26 +990,19 @@ function RectificationPanel({
       <p className="text-sm font-medium text-foreground">{reference}</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <label htmlFor="rectification_type" className="block text-sm font-medium text-zinc-800 dark:text-zinc-100">
-            Tipo de rectificación
-          </label>
           {fixed ? (
-            <p className="rounded-lg bg-card px-3 py-2 text-sm text-foreground">{SIMPLIFIED_RECTIFICATION_LABEL}</p>
+            <>
+              <Label htmlFor="rectification_type">Tipo de rectificación</Label>
+              <p className="rounded-lg bg-card px-3 py-2 text-sm text-foreground">{SIMPLIFIED_RECTIFICATION_LABEL}</p>
+            </>
           ) : (
-            <select
+            <SelectField
               id="rectification_type"
+              label="Tipo de rectificación"
               value={type}
-              onChange={(event) => onType(event.target.value)}
-              aria-invalid={Boolean(typeError)}
-              className={inputClass}
-            >
-              <option value="">Elige un tipo…</option>
-              {RECTIFICATION_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              onValueChange={onType}
+              options={[{ value: '', label: 'Elige un tipo…' }, ...RECTIFICATION_OPTIONS.map((option) => ({ value: option.value, label: option.label }))]}
+            />
           )}
           <p className="text-sm text-muted-foreground">
             {fixed ? SIMPLIFIED_RECTIFICATION_HELP : (selected?.help ?? 'Elige el motivo legal que corresponde.')}
@@ -1023,7 +1013,7 @@ function RectificationPanel({
           <label htmlFor="rectification_reason" className="block text-sm font-medium text-zinc-800 dark:text-zinc-100">
             Motivo
           </label>
-          <textarea
+          <Textarea
             id="rectification_reason"
             rows={3}
             maxLength={REASON_MAX}

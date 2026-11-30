@@ -1,11 +1,15 @@
 import { Suspense, type ReactNode } from 'react'
 import Link from 'next/link'
+import { Breadcrumbs } from '@/components/breadcrumbs'
 import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
-import { ChevronLeft, Pencil, Power } from 'lucide-react'
+import { Pencil, Power } from 'lucide-react'
 import * as z from 'zod'
 import { Card } from '@/components/ui/card'
+import { PageHeader } from '@/components/page-header'
+import { Button } from '@/components/ui/button'
 import { DeleteProductDialog } from '@/features/products/components/delete-product-dialog'
+import { ProductHeaderMenu } from '@/features/products/components/product-header-menu'
 import { toggleProductActive } from '@/features/products/actions'
 import { previewPrices } from '@/features/products/pricing'
 import { getProduct } from '@/features/products/queries'
@@ -46,50 +50,45 @@ async function ProductoFicha({ params }: { params: Params }) {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="space-y-3">
-        <Link href="/productos" className="inline-flex items-center gap-1 text-sm text-zinc-600 hover:text-zinc-900">
-          <ChevronLeft className="size-4" aria-hidden />
-          Productos
-        </Link>
-
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 space-y-2">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">{product.name}</h1>
+        <Breadcrumbs items={[{ label: 'Productos', href: '/productos' }, { label: product.name }]} />
+        <PageHeader
+          title={product.name}
+          description={
+            <span className="flex flex-wrap items-center gap-2">
               {product.active ? (
-                <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">Activo</span>
+                <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">Activo</span>
               ) : (
-                <span className="inline-flex rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600">Inactivo</span>
+                <span className="inline-flex rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600 dark:bg-slate-400/15 dark:text-slate-200">Inactivo</span>
               )}
-            </div>
-            <p className="text-sm text-zinc-500">
-              {product.category?.name ? `Categoría ${product.category.name}` : 'Sin categoría'}
-              {product.sku ? ` · SKU ${product.sku}` : ''}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href={`/productos/${product.id}/editar`}
-              className="inline-flex items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
-            >
-              <Pencil className="size-4" aria-hidden />
-              Editar
-            </Link>
-            <form action={toggleProductActive}>
-              <input type="hidden" name="id" value={product.id} />
-              <button
-                type="submit"
-                className="inline-flex items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
-              >
-                <Power className="size-4" aria-hidden />
-                {product.active ? 'Desactivar' : 'Activar'}
-              </button>
-            </form>
-            <DeleteProductDialog id={product.id} name={product.name} />
-          </div>
-        </div>
+              <span>
+                {product.category?.name ? `Categoría ${product.category.name}` : 'Sin categoría'}
+                {product.sku ? ` · SKU ${product.sku}` : ''}
+              </span>
+            </span>
+          }
+          primary={
+            <Button asChild>
+              <Link href={`/productos/${product.id}/editar`}>
+                <Pencil data-icon="inline-start" aria-hidden />
+                Editar
+              </Link>
+            </Button>
+          }
+          mobileMenu={<ProductHeaderMenu id={product.id} name={product.name} active={product.active} />}
+          actions={
+            <>
+              <form action={toggleProductActive}>
+                <input type="hidden" name="id" value={product.id} />
+                <Button variant="outline" type="submit">
+                  <Power data-icon="inline-start" aria-hidden />
+                  {product.active ? 'Desactivar' : 'Activar'}
+                </Button>
+              </form>
+              <DeleteProductDialog id={product.id} name={product.name} />
+            </>
+          }
+        />
       </div>
-
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="space-y-6 p-6 lg:col-span-2">

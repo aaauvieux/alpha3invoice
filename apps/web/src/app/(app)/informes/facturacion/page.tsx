@@ -1,10 +1,9 @@
 import { Suspense } from 'react'
-import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { Download } from 'lucide-react'
 import { Card } from '@/components/ui/card'
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Amount, DataTable, SummaryGrid } from '@/components/data-table'
 import { formatCurrency } from '@/lib/format'
 import { todayInMadrid } from '@/lib/dates'
 import { getActiveTenant } from '@/lib/tenant'
@@ -157,69 +156,48 @@ async function Facturacion({ searchParams }: { searchParams: SearchParams }) {
             <RankingChart data={topCustomers} />
           </Card>
         ) : null}
-        <Card className="gap-0 overflow-hidden p-0">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead scope="col">Cliente</TableHead>
-                  <TableHead scope="col">NIF</TableHead>
-                  <TableHead scope="col" className="text-right">Nº documentos</TableHead>
-                  <TableHead scope="col" className="text-right">Total</TableHead>
-                  <TableHead scope="col" className="text-right">% del total</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {customers.map((row) => (
-                  <TableRow key={row.key || 'final'}>
-                    <TableCell className="font-medium">
-                      {row.key ? (
-                        <Link href={`/clientes/${row.key}?tab=cuenta`} className="text-brand underline-offset-4 hover:underline">
-                          {row.name}
-                        </Link>
-                      ) : (
-                        <span className="italic text-muted-foreground">{row.name}</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="num text-muted-foreground">{row.nif ?? '—'}</TableCell>
-                    <TableCell className="num text-right">{row.count}</TableCell>
-                    <TableCell className="num text-right font-medium">{formatCurrency(row.total)}</TableCell>
-                    <TableCell className="num text-right">{(row.share * 100).toLocaleString('es-ES', { maximumFractionDigits: 1 })} %</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </Card>
+        <DataTable
+          caption="Facturación por cliente"
+          columns={[
+            { key: 'name', header: 'Cliente' },
+            { key: 'nif', header: 'NIF', hideOnMobile: true },
+            { key: 'count', header: 'Nº documentos', align: 'right' },
+            { key: 'total', header: 'Total', align: 'right' },
+            { key: 'share', header: '% del total', align: 'right', hideOnMobile: true },
+          ]}
+          rows={customers.map((row) => ({
+            id: row.key || 'final',
+            href: row.key ? `/clientes/${row.key}?tab=cuenta` : undefined,
+            primary: row.name,
+            cells: {
+              nif: row.nif ?? '—',
+              count: String(row.count),
+              total: <Amount value={row.total} />,
+              share: `${(row.share * 100).toLocaleString('es-ES', { maximumFractionDigits: 1 })} %`,
+            },
+            mobile: { subtitle: row.nif ?? undefined, meta: `${row.count} documentos`, amount: <Amount value={row.total} /> },
+          }))}
+          summary={<SummaryGrid items={[{ label: 'Total facturado', value: formatCurrency(sumMoney(customers.map((c) => c.total))) }]} />}
+          empty={<p className="p-6 text-center text-sm text-muted-foreground">No hay facturas en este periodo.</p>}
+        />
       </Section>
 
       <Section title="Por producto o concepto" note="Base de cada línea, antes del descuento general de la cabecera.">
-        <Card className="gap-0 overflow-hidden p-0">
-          {productRows.length === 0 ? (
-            <p className="p-6 text-center text-sm text-muted-foreground">No hay líneas de producto en este periodo.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead scope="col">Producto o concepto</TableHead>
-                    <TableHead scope="col" className="text-right">Cantidad</TableHead>
-                    <TableHead scope="col" className="text-right">Base</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {productRows.map((row) => (
-                    <TableRow key={row.key}>
-                      <TableCell className="font-medium">{row.name}</TableCell>
-                      <TableCell className="num text-right">{row.quantity.toLocaleString('es-ES')}</TableCell>
-                      <TableCell className="num text-right font-medium">{formatCurrency(row.base)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </Card>
+        <DataTable
+          caption="Facturación por producto o concepto"
+          columns={[
+            { key: 'name', header: 'Producto o concepto' },
+            { key: 'quantity', header: 'Cantidad', align: 'right' },
+            { key: 'base', header: 'Base', align: 'right' },
+          ]}
+          rows={productRows.map((row) => ({
+            id: row.key,
+            primary: row.name,
+            cells: { quantity: row.quantity.toLocaleString('es-ES'), base: <Amount value={row.base} /> },
+            mobile: { meta: `Cantidad ${row.quantity.toLocaleString('es-ES')}`, amount: <Amount value={row.base} /> },
+          }))}
+          empty={<p className="p-6 text-center text-sm text-muted-foreground">No hay líneas de producto en este periodo.</p>}
+        />
       </Section>
     </ReportShell>
   )
@@ -228,49 +206,43 @@ async function Facturacion({ searchParams }: { searchParams: SearchParams }) {
 function TotalsTable({ rows, firstHeader }: { rows: { key: string; label: string; totals: Totals }[]; firstHeader: string }) {
   const sum = (pick: (t: Totals) => number) => sumMoney(rows.map((row) => pick(row.totals)))
   return (
-    <Card className="gap-0 overflow-hidden p-0">
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead scope="col">{firstHeader}</TableHead>
-              <TableHead scope="col" className="text-right">Facturas</TableHead>
-              <TableHead scope="col" className="text-right">Rectificativas</TableHead>
-              <TableHead scope="col" className="text-right">Base</TableHead>
-              <TableHead scope="col" className="text-right">IVA</TableHead>
-              <TableHead scope="col" className="text-right">Recargo</TableHead>
-              <TableHead scope="col" className="text-right">IRPF</TableHead>
-              <TableHead scope="col" className="text-right">Total</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow key={row.key}>
-                <TableCell className="font-medium">{row.label}</TableCell>
-                <TableCell className="num text-right">{row.totals.invoices}</TableCell>
-                <TableCell className="num text-right">{row.totals.rectifications}</TableCell>
-                <TableCell className="num text-right">{formatCurrency(row.totals.base)}</TableCell>
-                <TableCell className="num text-right">{formatCurrency(row.totals.vat)}</TableCell>
-                <TableCell className="num text-right">{formatCurrency(row.totals.surcharge)}</TableCell>
-                <TableCell className="num text-right">{formatCurrency(row.totals.irpf)}</TableCell>
-                <TableCell className="num text-right font-medium">{formatCurrency(row.totals.total)}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-          <TableFooter>
-            <TableRow>
-              <TableCell className="font-semibold">Total</TableCell>
-              <TableCell className="num text-right font-semibold">{sum((t) => t.invoices)}</TableCell>
-              <TableCell className="num text-right font-semibold">{sum((t) => t.rectifications)}</TableCell>
-              <TableCell className="num text-right font-semibold">{formatCurrency(sum((t) => t.base))}</TableCell>
-              <TableCell className="num text-right font-semibold">{formatCurrency(sum((t) => t.vat))}</TableCell>
-              <TableCell className="num text-right font-semibold">{formatCurrency(sum((t) => t.surcharge))}</TableCell>
-              <TableCell className="num text-right font-semibold">{formatCurrency(sum((t) => t.irpf))}</TableCell>
-              <TableCell className="num text-right font-semibold">{formatCurrency(sum((t) => t.total))}</TableCell>
-            </TableRow>
-          </TableFooter>
-        </Table>
-      </div>
-    </Card>
+    <DataTable
+      caption={`Totales por ${firstHeader.toLowerCase()}`}
+      columns={[
+        { key: 'label', header: firstHeader },
+        { key: 'invoices', header: 'Facturas', align: 'right' },
+        { key: 'rectifications', header: 'Rectificativas', align: 'right', hideOnMobile: true },
+        { key: 'base', header: 'Base', align: 'right' },
+        { key: 'vat', header: 'IVA', align: 'right', hideOnMobile: true },
+        { key: 'surcharge', header: 'Recargo', align: 'right', hideOnMobile: true },
+        { key: 'irpf', header: 'IRPF', align: 'right', hideOnMobile: true },
+        { key: 'total', header: 'Total', align: 'right' },
+      ]}
+      rows={rows.map((row) => ({
+        id: row.key,
+        primary: row.label,
+        cells: {
+          invoices: String(row.totals.invoices),
+          rectifications: String(row.totals.rectifications),
+          base: <Amount value={row.totals.base} />,
+          vat: <Amount value={row.totals.vat} />,
+          surcharge: <Amount value={row.totals.surcharge} />,
+          irpf: <Amount value={row.totals.irpf} />,
+          total: <Amount value={row.totals.total} />,
+        },
+        mobile: { meta: `${row.totals.invoices} facturas`, subtitle: `Base ${formatCurrency(row.totals.base)}`, amount: <Amount value={row.totals.total} /> },
+      }))}
+      summary={
+        <SummaryGrid
+          items={[
+            { label: 'Base', value: formatCurrency(sum((t) => t.base)) },
+            { label: 'IVA', value: formatCurrency(sum((t) => t.vat)) },
+            { label: 'IRPF', value: formatCurrency(sum((t) => t.irpf)) },
+            { label: 'Total', value: formatCurrency(sum((t) => t.total)) },
+          ]}
+        />
+      }
+      empty={<p className="p-6 text-center text-sm text-muted-foreground">No hay datos en este periodo.</p>}
+    />
   )
 }

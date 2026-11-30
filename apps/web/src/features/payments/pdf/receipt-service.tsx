@@ -9,13 +9,13 @@ import { buildReceiptModel } from '../receipt-model'
 import { ReceiptDocument } from './receipt-document'
 
 // Ruta privada del recibo: <tenant>/receipts/<año>/<número>.pdf. Los anulados llevan sufijo propio.
-export function receiptPdfPath(tenantId: string, year: number, fullNumber: string, cancelled: boolean): string {
+function receiptPdfPath(tenantId: string, year: number, fullNumber: string, cancelled: boolean): string {
   const safe = fullNumber.replace(/[/\\]/g, '-')
   return `${tenantId}/receipts/${year}/${safe}${cancelled ? '-anulado' : ''}.pdf`
 }
 
 // Genera el PDF del recibo (en memoria). Null si el cobro no existe o no hay acceso.
-export async function renderReceiptPdfFor(tenantId: string, id: string): Promise<Buffer | null> {
+async function renderReceiptPdfFor(tenantId: string, id: string): Promise<Buffer | null> {
   const receipt = await getReceipt(tenantId, id)
   if (!receipt) return null
 
@@ -47,7 +47,7 @@ export async function renderReceiptPdfFor(tenantId: string, id: string): Promise
 }
 
 // Asegura el PDF del recibo en Storage y devuelve su ruta. Reutiliza la ruta guardada si coincide.
-export async function ensureStoredReceiptPdf(tenantId: string, id: string): Promise<string> {
+async function ensureStoredReceiptPdf(tenantId: string, id: string): Promise<string> {
   const receipt = await getReceipt(tenantId, id)
   if (!receipt) throw new Error('El cobro no existe o no tienes acceso.')
   if (!receipt.full_number) throw new Error('El cobro no tiene número.')

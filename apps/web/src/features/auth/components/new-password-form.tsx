@@ -1,5 +1,6 @@
 'use client'
 
+import { useActionFeedback } from '@/lib/action-feedback'
 import { useActionState } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { Field } from '@/components/ui/field'
@@ -8,6 +9,7 @@ import { updatePassword } from '../actions'
 
 export function NewPasswordForm() {
   const [state, formAction] = useActionState(updatePassword, null)
+  useActionFeedback(state)
   const fe = state?.fieldErrors
 
   return (

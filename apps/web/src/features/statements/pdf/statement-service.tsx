@@ -11,7 +11,7 @@ import type { Period } from '../periods'
 import { StatementDocument } from './statement-document'
 
 // Ruta privada del estado: <tenant>/statements/<cliente>/<sello>.pdf (un fichero por generación).
-export function statementPdfPath(tenantId: string, customerId: string, stamp: string): string {
+function statementPdfPath(tenantId: string, customerId: string, stamp: string): string {
   return `${tenantId}/statements/${customerId}/${stamp}.pdf`
 }
 

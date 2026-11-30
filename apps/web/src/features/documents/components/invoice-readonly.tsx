@@ -1,5 +1,7 @@
 import Link from 'next/link'
-import { ChevronLeft, Download, FileText } from 'lucide-react'
+import { Breadcrumbs } from '@/components/breadcrumbs'
+import { PageHeader } from '@/components/page-header'
+import { FileText } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -112,55 +114,48 @@ export function DocumentReadonly({
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="space-y-3">
-        <Link href={listHref} className="inline-flex items-center gap-1 text-sm text-zinc-600 hover:text-zinc-900 dark:text-zinc-300">
-          <ChevronLeft className="size-4" aria-hidden />
-          {KIND_PLURAL[kind]}
-        </Link>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 space-y-2">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="num text-2xl font-semibold tracking-tight text-foreground">{number}</h1>
+        <Breadcrumbs items={[{ label: KIND_PLURAL[kind], href: listHref }, { label: number }]} />
+        <PageHeader
+          title={number}
+          description={
+            <span className="flex flex-wrap items-center gap-2">
               {kind === 'invoice' && doc.status !== 'draft' ? <PaymentBadge info={paymentStatusBadge(balance?.paymentStatus)} /> : kind === 'invoice' ? <StatusBadge status={doc.status} /> : <BadgeChip badge={badge} />}
               {conversion?.convertedCount && kind === 'quote' ? <BadgeChip badge={convertedBadge()} /> : null}
               {simplified && kind === 'invoice' ? <Badge variant="outline">Simplificada</Badge> : null}
               {isLegacy ? <LegacyBadge /> : null}
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {kind === 'invoice' ? invoiceTypeLabel(doc.invoice_type) : KIND_LABEL[kind]}
-              {doc.invoice_type && kind === 'credit_note' ? ` · ${doc.invoice_type}` : ''}
-              {' · '}
-              {kind === 'quote' ? 'Emitido' : 'Emitida'} el {doc.issue_date ? formatDateOnly(doc.issue_date) : '—'}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <a
-              href={pdfHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-3.5 py-2 text-sm font-medium text-foreground hover:bg-muted"
-            >
-              <FileText className="size-4" aria-hidden />
-              Ver PDF
-            </a>
-            <a
-              href={`${pdfHref}?download=1`}
-              className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-3.5 py-2 text-sm font-medium text-foreground hover:bg-muted"
-            >
-              <Download className="size-4" aria-hidden />
-              Descargar
-            </a>
-            <ShareDialog
-              documentId={doc.id}
-              fullNumber={doc.full_number}
-              total={doc.total}
-              customerName={doc.customer_name}
-              customerEmail={doc.customer_email}
-              companyName={companyName}
-            />
-            {isLegacy ? null : <DuplicateButton documentId={doc.id} />}
-            {canRectify ? <RectifyDialog documentId={doc.id} simplified={simplified} /> : null}
-          </div>
-        </div>
+              <span>
+                {kind === 'invoice' ? invoiceTypeLabel(doc.invoice_type) : KIND_LABEL[kind]}
+                {doc.invoice_type && kind === 'credit_note' ? ` · ${doc.invoice_type}` : ''}
+                {' · '}
+                {kind === 'quote' ? 'Emitido' : 'Emitida'} el {doc.issue_date ? formatDateOnly(doc.issue_date) : '—'}
+              </span>
+            </span>
+          }
+          secondary={[{ label: 'Descargar', href: `${pdfHref}?download=1` }]}
+          actions={
+            <>
+              <a
+                href={pdfHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-3.5 py-2 text-sm font-medium text-foreground hover:bg-muted"
+              >
+                <FileText className="size-4" aria-hidden />
+                Ver PDF
+              </a>
+              <ShareDialog
+                documentId={doc.id}
+                fullNumber={doc.full_number}
+                total={doc.total}
+                customerName={doc.customer_name}
+                customerEmail={doc.customer_email}
+                companyName={companyName}
+              />
+              {isLegacy ? null : <DuplicateButton documentId={doc.id} />}
+              {canRectify ? <RectifyDialog documentId={doc.id} simplified={simplified} /> : null}
+            </>
+          }
+        />
       </div>
 
       {kind === 'credit_note' && rectifiedOf ? (

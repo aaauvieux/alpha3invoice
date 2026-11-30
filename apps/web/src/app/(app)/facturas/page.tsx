@@ -7,19 +7,22 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { customerLabel } from '@/features/documents/simplified'
+import { DateField } from '@/components/ui/date-field'
+import { CustomerFilter } from '@/features/documents/components/customer-filter'
+import { loadCustomerHit } from '@/features/documents/queries'
+import { SelectField } from '@/components/ui/field'
 import { documentHref } from '@/features/documents/kinds'
 import { PageHeader } from '@/components/page-header'
 import { PaymentBadge } from '@/features/payments/components/payment-badge'
 import { paymentStatusBadge } from '@/features/payments/status'
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Pagination } from '@/components/pagination'
+import { Amount, DataTable } from '@/components/data-table'
 import { SearchInput } from '@/components/search-input'
 import { EmptyState } from '@/components/empty-state'
 import { LegacyBadge, StatusBadge } from '@/features/documents/components/status-badge'
 import {
   ESTADOS_FACTURA,
   PAGE_SIZE,
-  listCustomerOptions,
   listDocuments,
   parseDateParam,
   parseEstadoFactura,
@@ -92,9 +95,6 @@ function listHref(current: InvoiceFilters, overrides: { page?: number; estado?: 
 }
 
 // Importes negativos (rectificativas) en rojo; el signo ya viene en el número formateado.
-function amountClass(value: number): string {
-  return value < 0 ? 'text-destructive' : ''
-}
 
 async function FacturasList({ searchParams }: { searchParams: SearchParams }) {
   await connection()
@@ -115,10 +115,10 @@ async function FacturasList({ searchParams }: { searchParams: SearchParams }) {
     cobro: (COBROS as readonly string[]).includes(raw.cobro ?? '') ? (raw.cobro ?? '') : '',
   }
 
-  const [{ items, total, balances, paymentStatuses }, sums, customers] = await Promise.all([
+  const [{ items, total, balances, paymentStatuses }, sums, filterCustomer] = await Promise.all([
     listDocuments(tenantId, { docTypes: vista.docTypes, filters }),
     sumInvoices(tenantId, filters, vista.docTypes),
-    listCustomerOptions(tenantId),
+    filters.cliente ? loadCustomerHit(tenantId, filters.cliente) : Promise.resolve(null),
   ])
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
@@ -195,29 +195,22 @@ async function FacturasList({ searchParams }: { searchParams: SearchParams }) {
           {filters.q ? <input type="hidden" name="q" value={filters.q} /> : null}
           {filters.vista !== 'facturas' ? <input type="hidden" name="vista" value={filters.vista} /> : null}
           {filters.estado !== 'todas' ? <input type="hidden" name="estado" value={filters.estado} /> : null}
-          <label className="flex items-center gap-2 text-sm text-zinc-600">
-            Desde
-            <input type="date" name="desde" defaultValue={filters.desde} className="rounded-lg border border-zinc-300 px-2.5 py-2 text-sm text-zinc-900" />
-          </label>
-          <label className="flex items-center gap-2 text-sm text-zinc-600">
-            Hasta
-            <input type="date" name="hasta" defaultValue={filters.hasta} className="rounded-lg border border-zinc-300 px-2.5 py-2 text-sm text-zinc-900" />
-          </label>
-          <select name="cliente" defaultValue={filters.cliente} aria-label="Filtrar por cliente" className="min-w-0 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900">
-            <option value="">Todos los clientes</option>
-            {customers.map((customer) => (
-              <option key={customer.id} value={customer.id}>
-                {customer.legal_name}
-              </option>
-            ))}
-          </select>
-          <select name="cobro" defaultValue={filters.cobro} aria-label="Filtrar por estado de cobro" className="min-w-0 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900">
-            <option value="">Todos los cobros</option>
-            <option value="pending">Pendientes</option>
-            <option value="partial">Parciales</option>
-            <option value="paid">Cobradas</option>
-            <option value="overdue">Vencidas</option>
-          </select>
+          <DateField id="facturas-desde" name="desde" label="Desde" defaultValue={filters.desde} />
+          <DateField id="facturas-hasta" name="hasta" label="Hasta" defaultValue={filters.hasta} />
+          <CustomerFilter initial={filterCustomer} />
+          <SelectField
+            id="facturas-cobro"
+            name="cobro"
+            label="Estado de cobro"
+            defaultValue={filters.cobro}
+            options={[
+              { value: '', label: 'Todos los cobros' },
+              { value: 'pending', label: 'Pendientes' },
+              { value: 'partial', label: 'Parciales' },
+              { value: 'paid', label: 'Cobradas' },
+              { value: 'overdue', label: 'Vencidas' },
+            ]}
+          />
           <button type="submit" className="rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50">
             Aplicar
           </button>
@@ -240,72 +233,67 @@ async function FacturasList({ searchParams }: { searchParams: SearchParams }) {
           />
         )
       ) : (
-        <Card className="gap-0 overflow-hidden p-0">
-          <div className="max-h-[70vh] overflow-auto">
-            <Table>
-              <TableHeader className="sticky top-0 z-10 bg-card">
-                <TableRow className="hover:bg-transparent">
-                  <TableHead scope="col">Número</TableHead>
-                  <TableHead scope="col">Fecha</TableHead>
-                  <TableHead scope="col">Cliente</TableHead>
-                  <TableHead scope="col" className="text-right">Base</TableHead>
-                  <TableHead scope="col" className="text-right">IVA</TableHead>
-                  <TableHead scope="col" className="text-right">Total</TableHead>
-                  <TableHead scope="col" className="text-right">Pendiente</TableHead>
-                  <TableHead scope="col">Estado</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((invoice) => {
-                  const pending = balances[invoice.id]
-                  const customerName = invoice.customer_name ?? invoice.customer?.legal_name ?? null
-                  return (
-                    <TableRow key={invoice.id} className="relative">
-                      <TableCell className="num font-medium text-foreground">
-                        <Link href={documentHref("invoice", invoice.id)} className="after:absolute after:inset-0 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-                          {invoice.full_number ?? 'Borrador'}
-                        </Link>
-                        {invoice.legacy_table ? <span className="ml-2 align-middle"><LegacyBadge /></span> : null}
-                        {invoice.doc_type === 'credit_note' ? (
-                          <Badge variant="outline" className="ml-2 align-middle font-medium">Rectificativa</Badge>
-                        ) : null}
-                        {invoice.invoice_type === 'F2' ? (
-                          <Badge variant="outline" className="ml-2 align-middle font-medium">
-                            Simplificada
-                          </Badge>
-                        ) : null}
-                      </TableCell>
-                      <TableCell className="num text-muted-foreground">{invoice.issue_date ? formatDateOnly(invoice.issue_date) : '—'}</TableCell>
-                      <TableCell className={customerName ? 'max-w-56 truncate' : 'max-w-56 truncate italic text-muted-foreground'}>
-                        {customerLabel(customerName)}
-                      </TableCell>
-                      <TableCell className={`num text-right ${amountClass(Number(invoice.tax_base))}`}>{formatCurrency(Number(invoice.tax_base))}</TableCell>
-                      <TableCell className={`num text-right ${amountClass(Number(invoice.vat_total))}`}>{formatCurrency(Number(invoice.vat_total))}</TableCell>
-                      <TableCell className={`num text-right font-medium ${amountClass(Number(invoice.total))}`}>{formatCurrency(Number(invoice.total))}</TableCell>
-                      <TableCell className="num text-right">
-                        {invoice.status === 'draft' || pending === undefined ? '—' : formatCurrency(pending)}
-                      </TableCell>
-                      <TableCell>
-                        {invoice.status === 'draft' ? <StatusBadge status={invoice.status} /> : <PaymentBadge info={paymentStatusBadge(paymentStatuses[invoice.id])} />}
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-              <TableFooter>
-                <TableRow className="hover:bg-transparent">
-                  <TableCell colSpan={3} className="font-medium text-muted-foreground">Totales del listado ({sums.count})</TableCell>
-                  <TableCell className="num text-right font-medium">{formatCurrency(sums.taxBase)}</TableCell>
-                  <TableCell className="num text-right font-medium">{formatCurrency(sums.vatTotal)}</TableCell>
-                  <TableCell className="num text-right font-medium">{formatCurrency(sums.total)}</TableCell>
-                  <TableCell />
-                  <TableCell />
-                </TableRow>
-              </TableFooter>
-            </Table>
-          </div>
-          <Pagination page={filters.page} pageSize={PAGE_SIZE} total={total} hrefFor={(page) => listHref(filters, { page })} />
-        </Card>
+        <div className="space-y-3">
+          <DataTable
+            caption="Listado de facturas"
+            columns={[
+              { key: 'date', header: 'Fecha' },
+              { key: 'customer', header: 'Cliente' },
+              { key: 'base', header: 'Base', align: 'right', hideOnMobile: true },
+              { key: 'vat', header: 'IVA', align: 'right', hideOnMobile: true },
+              { key: 'total', header: 'Total', align: 'right' },
+              { key: 'pending', header: 'Pendiente', align: 'right', hideOnMobile: true },
+              { key: 'status', header: 'Estado' },
+            ]}
+            rows={items.map((invoice) => {
+              const pending = balances[invoice.id]
+              const customerName = invoice.customer_name ?? invoice.customer?.legal_name ?? null
+              const status = invoice.status === 'draft' ? <StatusBadge status={invoice.status} /> : <PaymentBadge info={paymentStatusBadge(paymentStatuses[invoice.id])} />
+              return {
+                id: invoice.id,
+                href: documentHref('invoice', invoice.id),
+                primary: (
+                  <>
+                    {invoice.full_number ?? 'Borrador'}
+                    {invoice.legacy_table ? <span className="ml-2 align-middle"><LegacyBadge /></span> : null}
+                    {invoice.doc_type === 'credit_note' ? (
+                      <Badge variant="outline" className="ml-2 align-middle font-medium">Rectificativa</Badge>
+                    ) : null}
+                    {invoice.invoice_type === 'F2' ? (
+                      <Badge variant="outline" className="ml-2 align-middle font-medium">Simplificada</Badge>
+                    ) : null}
+                  </>
+                ),
+                cells: {
+                  date: invoice.issue_date ? formatDateOnly(invoice.issue_date) : '—',
+                  customer: <span className={customerName ? 'block max-w-56 truncate' : 'block max-w-56 truncate italic'}>{customerLabel(customerName)}</span>,
+                  base: <Amount value={Number(invoice.tax_base)} />,
+                  vat: <Amount value={Number(invoice.vat_total)} />,
+                  total: <Amount value={Number(invoice.total)} />,
+                  pending: invoice.status === 'draft' || pending === undefined ? '—' : <Amount value={pending} />,
+                  status,
+                },
+                mobile: {
+                  subtitle: customerLabel(customerName),
+                  meta: invoice.issue_date ? formatDateOnly(invoice.issue_date) : '—',
+                  amount: <Amount value={Number(invoice.total)} />,
+                  status,
+                },
+              }
+            })}
+            summary={
+              <p className="text-sm text-muted-foreground">
+                Totales del listado ({sums.count}): base <span className="num font-medium text-foreground">{formatCurrency(sums.taxBase)}</span> · IVA{' '}
+                <span className="num font-medium text-foreground">{formatCurrency(sums.vatTotal)}</span> · total{' '}
+                <span className="num font-medium text-foreground">{formatCurrency(sums.total)}</span>
+              </p>
+            }
+            empty={null}
+          />
+          <Card className="overflow-hidden p-0">
+            <Pagination page={filters.page} pageSize={PAGE_SIZE} total={total} hrefFor={(page) => listHref(filters, { page })} />
+          </Card>
+        </div>
       )}
     </div>
   )

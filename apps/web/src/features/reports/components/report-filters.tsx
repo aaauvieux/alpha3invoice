@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { inputClass } from '@/components/ui/field'
+import { SelectField } from '@/components/ui/field'
+import { DateField } from '@/components/ui/date-field'
 import { PERIOD_LABELS, REPORT_PERIODS, type ReportPeriod } from '../range'
 import type { ReportFilters } from '../filters'
 
@@ -27,53 +28,50 @@ export function ReportFilterBar({
   return (
     <div className="space-y-3 print:hidden">
       <form method="get" action={basePath} className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2 lg:grid-cols-6">
-        <Field label="Año" htmlFor="rf-year">
-          <select id="rf-year" name="year" defaultValue={String(filters.year)} className={inputClass}>
-            {years.map((year) => (
-              <option key={year} value={year}>
-                {year}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Periodo" htmlFor="rf-periodo">
-          <select id="rf-periodo" name="periodo" defaultValue={filters.periodo} className={inputClass}>
-            {periods.map((period) => (
-              <option key={period} value={period}>
-                {PERIOD_LABELS[period]}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Mes" htmlFor="rf-mes">
-          <select id="rf-mes" name="mes" defaultValue={filters.mes ? String(filters.mes) : ''} className={inputClass}>
-            <option value="">—</option>
-            {MONTH_NAMES.map((name, index) => (
-              <option key={name} value={index + 1}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Desde" htmlFor="rf-desde">
-          <input id="rf-desde" type="date" name="desde" defaultValue={filters.desde ?? ''} className={inputClass} />
-        </Field>
-        <Field label="Hasta" htmlFor="rf-hasta">
-          <input id="rf-hasta" type="date" name="hasta" defaultValue={filters.hasta ?? ''} className={inputClass} />
-        </Field>
-        <Field label="Facturas históricas" htmlFor="rf-historicas">
-          <select id="rf-historicas" name="historicas" defaultValue={filters.includeLegacy ? '1' : '0'} className={inputClass}>
-            <option value="1">Incluir</option>
-            <option value="0">Excluir</option>
-          </select>
-        </Field>
+        <SelectField
+          id="rf-year"
+          name="year"
+          label="Año"
+          defaultValue={String(filters.year)}
+          options={years.map((year) => ({ value: String(year), label: String(year) }))}
+        />
+        <SelectField
+          id="rf-periodo"
+          name="periodo"
+          label="Periodo"
+          defaultValue={filters.periodo}
+          options={periods.map((period) => ({ value: period, label: PERIOD_LABELS[period] }))}
+        />
+        <SelectField
+          id="rf-mes"
+          name="mes"
+          label="Mes"
+          defaultValue={filters.mes ? String(filters.mes) : ''}
+          options={[{ value: '', label: '—' }, ...MONTH_NAMES.map((name, index) => ({ value: String(index + 1), label: name }))]}
+        />
+        <DateField id="rf-desde" name="desde" label="Desde" defaultValue={filters.desde ?? ''} />
+        <DateField id="rf-hasta" name="hasta" label="Hasta" defaultValue={filters.hasta ?? ''} />
+        <SelectField
+          id="rf-historicas"
+          name="historicas"
+          label="Facturas históricas"
+          defaultValue={filters.includeLegacy ? '1' : '0'}
+          options={[
+            { value: '1', label: 'Incluir' },
+            { value: '0', label: 'Excluir' },
+          ]}
+        />
         {showCompare ? (
-          <Field label="Comparar con el año anterior" htmlFor="rf-comparar">
-            <select id="rf-comparar" name="comparar" defaultValue={filters.compare ? '1' : '0'} className={inputClass}>
-              <option value="0">No</option>
-              <option value="1">Sí</option>
-            </select>
-          </Field>
+          <SelectField
+            id="rf-comparar"
+            name="comparar"
+            label="Comparar con el año anterior"
+            defaultValue={filters.compare ? '1' : '0'}
+            options={[
+              { value: '0', label: 'No' },
+              { value: '1', label: 'Sí' },
+            ]}
+          />
         ) : null}
         <div className="flex items-end">
           <button type="submit" className="inline-flex w-full items-center justify-center rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-hover">
@@ -87,16 +85,6 @@ export function ReportFilterBar({
   )
 }
 
-function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="text-sm font-medium text-foreground">
-        {label}
-      </label>
-      {children}
-    </div>
-  )
-}
 
 // Años para el selector: los últimos seis, incluido el año elegido.
 export function yearOptions(current: number, todayYmd: string): number[] {

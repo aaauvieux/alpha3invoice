@@ -15,7 +15,7 @@ export type ProductFilters = {
   page: number
 }
 
-export type ProductListItem = {
+type ProductListItem = {
   id: string
   name: string
   sku: string | null

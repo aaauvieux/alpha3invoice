@@ -44,3 +44,9 @@ describe('termsDefaults', () => {
     expect(termsDefaults(120)).toEqual({ payment_terms: TERMS_CUSTOM, payment_terms_custom: '120' })
   })
 })
+
+describe('condiciones de pago con opción vacía (centinela)', () => {
+  it('"Usar las de la empresa" como centinela equivale a vacío', () => {
+    expect(termsFromForm('__none__', '')).toEqual({ ok: true, value: null })
+  })
+})

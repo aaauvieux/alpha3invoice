@@ -1,8 +1,8 @@
 import { Suspense } from 'react'
-import Link from 'next/link'
+import { PageHeader } from '@/components/page-header'
+import { Breadcrumbs } from '@/components/breadcrumbs'
 import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
-import { ChevronLeft } from 'lucide-react'
 import * as z from 'zod'
 import { CustomerForm } from '@/features/customers/components/customer-form'
 import { getCustomer } from '@/features/customers/queries'
@@ -32,12 +32,15 @@ async function EditarCliente({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div className="space-y-2">
-        <Link href={`/clientes/${customer.id}`} className="inline-flex items-center gap-1 text-sm text-zinc-600 hover:text-zinc-900">
-          <ChevronLeft className="size-4" aria-hidden />
-          {customer.legal_name}
-        </Link>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Editar cliente</h1>
+      <div className="space-y-3">
+        <Breadcrumbs
+          items={[
+            { label: 'Clientes', href: '/clientes' },
+            { label: customer.legal_name, href: `/clientes/${customer.id}` },
+            { label: 'Editar' },
+          ]}
+        />
+        <PageHeader title="Editar cliente" />
       </div>
       <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
         <CustomerForm mode="edit" id={customer.id} defaults={toFormDefaults(customer)} />

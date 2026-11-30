@@ -1,7 +1,7 @@
 import 'server-only'
-import Link from 'next/link'
+import { PageHeader } from '@/components/page-header'
+import { Breadcrumbs } from '@/components/breadcrumbs'
 import { redirect } from 'next/navigation'
-import { ChevronLeft } from 'lucide-react'
 import { getActiveTenant } from '@/lib/tenant'
 import { todayInMadrid } from '@/lib/dates'
 import { InvoiceEditor, type EditorHeader } from './components/invoice-editor'
@@ -43,15 +43,11 @@ export async function NewDocumentView({ kind, invoiceType }: { kind: DocKind; in
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="space-y-2">
-        <Link href={listPath} className="inline-flex items-center gap-1 text-sm text-zinc-600 hover:text-zinc-900 dark:text-zinc-300">
-          <ChevronLeft className="size-4" aria-hidden />
-          {KIND_PLURAL[kind]}
-        </Link>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
-        <p className="text-sm text-muted-foreground">
-          Se guarda como borrador. El número se asigna al emitirlo.
-          {kind === 'quote' ? ' La validez se puede cambiar antes de emitir.' : ''}
-        </p>
+        <Breadcrumbs items={[{ label: KIND_PLURAL[kind], href: listPath }, { label: title }]} />
+        <PageHeader
+          title={title}
+          description={`Se guarda como borrador. El número se asigna al emitirlo.${kind === 'quote' ? ' La validez se puede cambiar antes de emitir.' : ''}`}
+        />
       </div>
       <div className="rounded-xl border border-border bg-card p-6 shadow-sm sm:p-8">
         <InvoiceEditor

@@ -1,5 +1,6 @@
 'use client'
 
+import { runAction } from '@/lib/action-feedback'
 import { useEffect, useState, useTransition } from 'react'
 import { Check, Copy, Link2 } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
@@ -7,7 +8,10 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog'
 import { Checkbox } from '@/components/ui/checkbox'
-import { inputClass } from '@/components/ui/field'
+import { SelectField } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { formatMoneyOnBlur } from '@/lib/money-input'
 import { formatCurrency } from '@/lib/format'
 import { parseDecimal } from '@/lib/parse-decimal'
 import { allocateFifo, validateAllocations, type OpenInvoice, type Allocation } from '../allocation'
@@ -47,7 +51,7 @@ function ShareReceipt({ id }: { id: string }) {
     setError(null)
     setCopied(false)
     startTransition(async () => {
-      const result = await createReceiptShareLink({ id, days })
+      const result = await runAction(() => createReceiptShareLink({ id, days }), 'Enlace generado.')
       if (result.ok) setUrl(result.url)
       else setError(result.error)
     })
@@ -80,11 +84,17 @@ function ShareReceipt({ id }: { id: string }) {
             <label htmlFor="receipt-days" className="text-sm font-medium text-foreground">
               Validez
             </label>
-            <select id="receipt-days" value={days} onChange={(event) => setDays(Number(event.target.value) as 7 | 30 | 90)} className={inputClass}>
-              <option value={7}>7 días</option>
-              <option value={30}>30 días</option>
-              <option value={90}>90 días</option>
-            </select>
+            <SelectField
+              id="receipt-days"
+              label="Validez"
+              value={String(days)}
+              onValueChange={(value) => setDays(Number(value) as 7 | 30 | 90)}
+              options={[
+                { value: '7', label: '7 días' },
+                { value: '30', label: '30 días' },
+                { value: '90', label: '90 días' },
+              ]}
+            />
           </div>
           <Button onClick={generate} disabled={pending}>
             {pending ? 'Generando…' : 'Generar enlace'}
@@ -92,7 +102,7 @@ function ShareReceipt({ id }: { id: string }) {
         </div>
         {url ? (
           <div className="flex gap-2">
-            <input readOnly value={url} aria-label="Enlace del recibo" onFocus={(event) => event.currentTarget.select()} className={`${inputClass} flex-1`} />
+            <Input readOnly value={url} aria-label="Enlace del recibo" onFocus={(event) => event.currentTarget.select()} className="flex-1" />
             <Button variant="outline" onClick={() => void copy(url)}>
               {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
               {copied ? 'Copiado' : 'Copiar'}
@@ -154,7 +164,7 @@ function ApplyUnapplied({ id, customerId, unapplied }: { id: string; customerId:
   function submit() {
     setError(null)
     startTransition(async () => {
-      const result = await applyUnapplied({ paymentId: id, allocations })
+      const result = await runAction(() => applyUnapplied({ paymentId: id, allocations }), 'Saldo a favor aplicado.')
       if (!result.ok) setError(result.error)
       else setOpen(false)
     })
@@ -179,13 +189,14 @@ function ApplyUnapplied({ id, customerId, unapplied }: { id: string; customerId:
                 <Checkbox checked={!!checked[row.id]} onCheckedChange={(value) => setChecked((c) => ({ ...c, [row.id]: value === true }))} aria-label={`Aplicar a ${row.fullNumber ?? 'factura'}`} />
                 <span className="num flex-1 text-sm">{row.fullNumber ?? 'Sin número'}</span>
                 <span className="num text-sm text-muted-foreground">Pendiente {formatCurrency(row.balance)}</span>
-                <input
+                <Input
                   inputMode="decimal"
                   aria-label={`Importe a aplicar a ${row.fullNumber ?? 'la factura'}`}
                   disabled={!checked[row.id]}
                   value={amounts[row.id] ?? ''}
                   onChange={(event) => setAmounts((c) => ({ ...c, [row.id]: event.target.value }))}
-                  className={`${inputClass} w-28 text-right`}
+                  onBlur={() => setAmounts((c) => ({ ...c, [row.id]: formatMoneyOnBlur(c[row.id] ?? '', { min: 2, max: 2 }) }))}
+                  className="w-28 text-right font-mono tabular-nums"
                 />
               </li>
             ))}
@@ -223,7 +234,7 @@ function CancelReceipt({ id }: { id: string }) {
   function submit() {
     setError(null)
     startTransition(async () => {
-      const result = await cancelPayment({ id, reason })
+      const result = await runAction(() => cancelPayment({ id, reason }), 'Cobro anulado.')
       if (!result.ok) setError(result.error)
     })
   }
@@ -242,13 +253,12 @@ function CancelReceipt({ id }: { id: string }) {
             El cobro se conserva como anulado y las facturas recuperan su saldo pendiente. Indica el motivo.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <textarea
+        <Textarea
           aria-label="Motivo de la anulación"
           rows={3}
           maxLength={300}
           value={reason}
           onChange={(event) => setReason(event.target.value)}
-          className={inputClass}
           placeholder="Motivo de la anulación"
         />
         {error ? <Alert tone="error">{error}</Alert> : null}

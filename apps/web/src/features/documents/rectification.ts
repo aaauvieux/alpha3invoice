@@ -25,7 +25,7 @@ export const RECTIFICATION_OPTIONS: { value: Exclude<RectificationCode, 'R5'>; l
   },
 ]
 
-export const SIMPLIFIED_RECTIFICATION: RectificationCode = 'R5'
+const SIMPLIFIED_RECTIFICATION: RectificationCode = 'R5'
 export const SIMPLIFIED_RECTIFICATION_LABEL = 'R5 · Rectificativa de factura simplificada'
 
 export const REASON_MAX = 500

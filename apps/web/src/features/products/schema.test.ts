@@ -117,3 +117,30 @@ describe('productSchema: activo', () => {
     expect(result.success && result.data.active).toBe(true)
   })
 })
+
+describe('productSchema: opciones vacías (centinela)', () => {
+  it('unidad, categoría y proveedor en "vacío" llegan como null', () => {
+    const result = run({ unit: '__none__', category_id: '__none__', supplier_id: '__none__' })
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.data.unit).toBeNull()
+      expect(result.data.category_id).toBeNull()
+      expect(result.data.supplier_id).toBeNull()
+    }
+  })
+
+  it('un valor real se conserva', () => {
+    const result = run({ unit: 'h', category_id: UUID, supplier_id: UUID })
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.data.unit).toBe('h')
+      expect(result.data.category_id).toBe(UUID)
+      expect(result.data.supplier_id).toBe(UUID)
+    }
+  })
+
+  it('el centinela no cuenta como unidad "Otra" sin texto', () => {
+    expect(errorKeys({ unit: OTHER_UNIT, unit_other: '' })).toContain('unit_other')
+    expect(errorKeys({ category_id: '__none__' })).toEqual([])
+  })
+})

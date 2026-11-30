@@ -1,4 +1,5 @@
 // Filtros de los informes, guardados en la URL. Funciones puras.
+import { noneToNull } from '../../lib/none'
 import { parsePeriod, parseYear, previousYearRange, resolveRange, currentQuarter, type ReportPeriod, type ReportRange } from './range'
 
 export type ReportFilters = {
@@ -29,7 +30,8 @@ export function parseReportFilters(
 ): ReportFilters {
   const year = parseYear(raw.year, options.todayYmd)
   const periodo = parsePeriod(raw.periodo)
-  const mes = raw.mes ? Number(raw.mes) : null
+  // Opción vacía del desplegable de mes llega como centinela: sin mes.
+  const mes = noneToNull(raw.mes) ? Number(raw.mes) : null
   const desde = raw.desde || null
   const hasta = raw.hasta || null
   const includeLegacy = flag(raw.historicas, options.legacyByDefault)
@@ -54,10 +56,6 @@ export function parseReportFilters(
 }
 
 // Trimestre por defecto (IVA): el actual en Madrid.
-export function defaultQuarter(todayYmd: string): { year: number; quarter: ReportPeriod } {
-  return { year: Number(todayYmd.slice(0, 4)), quarter: `q${currentQuarter(todayYmd)}` as ReportPeriod }
-}
-
 // Parámetros de la URL para enlaces (CSV, PDF) con los mismos filtros.
 export function filtersQuery(filters: Pick<ReportFilters, 'year' | 'periodo' | 'mes' | 'desde' | 'hasta' | 'includeLegacy' | 'compare'>): string {
   const params = new URLSearchParams({
@@ -74,7 +72,7 @@ export function filtersQuery(filters: Pick<ReportFilters, 'year' | 'periodo' | '
   return params.toString()
 }
 
-export const QUARTER_PERIODS = ['q1', 'q2', 'q3', 'q4'] as const
+const QUARTER_PERIODS = ['q1', 'q2', 'q3', 'q4'] as const
 
 // IVA: el periodo es siempre un trimestre. Sin valor válido se usa el trimestre actual (Madrid).
 export function ivaFilters(raw: Raw, todayYmd: string): ReportFilters {

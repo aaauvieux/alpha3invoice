@@ -3,7 +3,7 @@
 
 export type PageResult<T> = { data: T[] | null; error: { message: string } | null }
 
-export const FETCH_PAGE_SIZE = 1000
+const FETCH_PAGE_SIZE = 1000
 
 export async function fetchAll<T>(load: (from: number, to: number) => PromiseLike<PageResult<T>>): Promise<T[]> {
   const out: T[] = []

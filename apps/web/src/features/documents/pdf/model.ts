@@ -135,11 +135,11 @@ const currency = new Intl.NumberFormat('es-ES', { style: 'currency', currency: '
 const quantityFormat = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 3 })
 const percentFormat = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
 
-export function money(value: number): string {
+function money(value: number): string {
   return currency.format(value)
 }
 
-export function percent(value: number): string {
+function percent(value: number): string {
   return `${percentFormat.format(value)} %`
 }
 

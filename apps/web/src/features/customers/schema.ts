@@ -2,12 +2,11 @@ import * as z from 'zod'
 import { normalizeFiscalId, validateFiscalId } from '../../lib/validators/nif'
 import { normalizeIban, validateIban } from '../../lib/validators/iban'
 import { MAX_PAYMENT_TERMS, PAYMENT_TERMS_OPTIONS } from '../payments/due-date'
+import { noneToNull } from '../../lib/none'
 
 // Esquema compartido por cliente y servidor. No importar nada de servidor aquí.
 
-export const COUNTRY_CODES = ['ES', 'XX'] as const
-export type CountryCode = (typeof COUNTRY_CODES)[number]
-
+const COUNTRY_CODES = ['ES', 'XX'] as const
 export const SPAIN = 'España'
 
 // Opción del desplegable: '' = usar las condiciones de la empresa; 'custom' = días libres (0–365).
@@ -18,7 +17,8 @@ export function termsFromForm(
   choice: string | undefined,
   custom: string | undefined
 ): { ok: true; value: number | null } | { ok: false; error: string } {
-  const picked = (choice ?? '').trim()
+  // Centinela de "Usar las de la empresa" -> vacío (ver lib/none.ts).
+  const picked = (noneToNull(choice) ?? '').trim()
   if (picked === '') return { ok: true, value: null }
   if (picked === TERMS_CUSTOM) {
     const raw = (custom ?? '').trim()
@@ -122,8 +122,6 @@ export const customerSchema = rawCustomerSchema
   })
 
 export type CustomerInput = z.output<typeof customerSchema>
-export type CustomerFormValues = z.input<typeof rawCustomerSchema>
-
 // Errores por campo para mostrar inline.
 export function fieldErrorsOf(error: z.ZodError): Record<string, string[]> {
   const { fieldErrors } = z.flattenError(error)

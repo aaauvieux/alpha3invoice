@@ -4,8 +4,8 @@ import { createClient } from '@/lib/supabase/server'
 import { getActiveTenant } from '@/lib/tenant'
 import { sanitizeSearch } from '@/features/customers/queries'
 
-export type PaletteCustomer = { id: string; name: string; nif: string | null }
-export type PaletteInvoice = { id: string; number: string; customer: string | null; total: number; draft: boolean; simplified: boolean }
+type PaletteCustomer = { id: string; name: string; nif: string | null }
+type PaletteInvoice = { id: string; number: string; customer: string | null; total: number; draft: boolean; simplified: boolean }
 export type PaletteResults = { customers: PaletteCustomer[]; invoices: PaletteInvoice[] }
 
 const EMPTY: PaletteResults = { customers: [], invoices: [] }

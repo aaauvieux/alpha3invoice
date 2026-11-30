@@ -7,6 +7,9 @@ import { Card } from '@/components/ui/card'
 import { SearchInput } from '@/components/search-input'
 import { Pagination } from '@/components/pagination'
 import { EmptyState } from '@/components/empty-state'
+import { PageHeader } from '@/components/page-header'
+import { Amount, DataTable } from '@/components/data-table'
+import { RowActions } from '@/components/row-actions'
 import {
   ESTADOS,
   PAGE_SIZE,
@@ -19,7 +22,6 @@ import {
   type Estado,
   type Orden,
 } from '@/features/customers/queries'
-import { formatCurrency } from '@/lib/format'
 import { getActiveTenant } from '@/lib/tenant'
 
 export const metadata = { title: 'Clientes · Alpha3Invoice' }
@@ -84,21 +86,19 @@ async function ClientesList({ searchParams }: { searchParams: SearchParams }) {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Clientes</h1>
-          <p className="text-sm text-zinc-500">
-            {allCount === 1 ? '1 cliente' : `${allCount} clientes`} en {active.tenant.legal_name}
-          </p>
-        </div>
-        <Link
-          href="/clientes/nuevo"
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-hover"
-        >
-          <Plus className="size-4" aria-hidden />
-          Nuevo cliente
-        </Link>
-      </header>
+      <PageHeader
+        title="Clientes"
+        description={`${allCount === 1 ? '1 cliente' : `${allCount} clientes`} en ${active.tenant.legal_name}`}
+        actions={
+          <Link
+            href="/clientes/nuevo"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-hover"
+          >
+            <Plus className="size-4" aria-hidden />
+            Nuevo cliente
+          </Link>
+        }
+      />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <SearchInput
@@ -149,65 +149,61 @@ async function ClientesList({ searchParams }: { searchParams: SearchParams }) {
           />
         )
       ) : (
-        <Card className="overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-zinc-200 text-sm">
-              <thead className="bg-zinc-50 text-left text-xs font-medium text-zinc-500">
-                <tr>
-                  <th scope="col" className="px-4 py-3">Nombre / Razón social</th>
-                  <th scope="col" className="px-4 py-3">NIF</th>
-                  <th scope="col" className="px-4 py-3">Ciudad</th>
-                  <th scope="col" className="px-4 py-3">Email</th>
-                  <th scope="col" className="px-4 py-3">Teléfono</th>
-                  <th scope="col" className="px-4 py-3 text-right">
-                    <Link
-                      href={listHref(filters, { orden: 'saldo', page: 1 })}
-                      aria-current={filters.orden === 'saldo' ? 'true' : undefined}
-                      className={filters.orden === 'saldo' ? 'text-zinc-900 underline underline-offset-4' : 'hover:text-zinc-900'}
-                    >
-                      Saldo
-                    </Link>
-                  </th>
-                  <th scope="col" className="px-4 py-3 text-right">Vencido</th>
-                  <th scope="col" className="px-4 py-3">Estado</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100">
-                {items.map((customer) => (
-                  <tr key={customer.id} className="relative hover:bg-zinc-50">
-                    <td className="px-4 py-3 font-medium text-zinc-900">
-                      <Link href={`/clientes/${customer.id}`} className="after:absolute after:inset-0 focus-visible:outline-none">
-                        {customer.legal_name}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3 text-zinc-600">{customer.nif ?? '—'}</td>
-                    <td className="px-4 py-3 text-zinc-600">{customer.city ?? '—'}</td>
-                    <td className="px-4 py-3 text-zinc-600">{customer.email ?? '—'}</td>
-                    <td className="px-4 py-3 text-zinc-600">{customer.phone ?? '—'}</td>
-                    <td className="num px-4 py-3 text-right text-zinc-900">{formatCurrency(customer.balance)}</td>
-                    <td className={`num px-4 py-3 text-right ${customer.overdue > 0 ? 'font-medium text-red-700' : 'text-zinc-400'}`}>
-                      {formatCurrency(customer.overdue)}
-                    </td>
-                    <td className="px-4 py-3">
-                      {customer.active ? (
-                        <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">Activo</span>
-                      ) : (
-                        <span className="inline-flex rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600">Inactivo</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <Pagination
-            page={filters.page}
-            pageSize={PAGE_SIZE}
-            total={total}
-            hrefFor={(page) => listHref(filters, { page })}
+        <div className="space-y-3">
+          <DataTable
+            caption="Listado de clientes"
+            columns={[
+              { key: 'nif', header: 'NIF' },
+              { key: 'city', header: 'Ciudad' },
+              { key: 'email', header: 'Email', hideOnMobile: true },
+              { key: 'phone', header: 'Teléfono', hideOnMobile: true },
+              { key: 'balance', header: 'Saldo', align: 'right' },
+              { key: 'overdue', header: 'Vencido', align: 'right' },
+              { key: 'status', header: 'Estado' },
+            ]}
+            rows={items.map((customer) => ({
+              id: customer.id,
+              href: `/clientes/${customer.id}`,
+              primary: customer.legal_name,
+              cells: {
+                nif: customer.nif ?? '—',
+                city: customer.city ?? '—',
+                email: customer.email ?? '—',
+                phone: customer.phone ?? '—',
+                balance: <Amount value={customer.balance} />,
+                overdue: customer.overdue > 0 ? <span className="num font-medium text-destructive"><Amount value={customer.overdue} /></span> : <Amount value={0} />,
+                status: customer.active ? (
+                  <span className="inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">Activo</span>
+                ) : (
+                  <span className="inline-flex rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600 dark:bg-slate-400/15 dark:text-slate-200">Inactivo</span>
+                ),
+              },
+              mobile: {
+                subtitle: customer.nif ?? customer.city ?? undefined,
+                amount: <Amount value={customer.balance} />,
+                status: customer.active ? <span className="text-xs text-emerald-700">Activo</span> : <span className="text-xs text-zinc-600">Inactivo</span>,
+              },
+              actions: (
+                <RowActions
+                  label={customer.legal_name}
+                  items={[
+                    { label: 'Ver ficha', href: `/clientes/${customer.id}` },
+                    { label: 'Editar', href: `/clientes/${customer.id}/editar` },
+                  ]}
+                />
+              ),
+            }))}
+            empty={null}
           />
-        </Card>
+          <Card className="overflow-hidden p-0">
+            <Pagination
+              page={filters.page}
+              pageSize={PAGE_SIZE}
+              total={total}
+              hrefFor={(page) => listHref(filters, { page })}
+            />
+          </Card>
+        </div>
       )}
     </div>
   )

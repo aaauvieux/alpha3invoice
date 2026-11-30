@@ -3,7 +3,7 @@
 export const A4_WIDTH_PT = 595.28
 export const A4_HEIGHT_PT = 841.89
 export const A4_RATIO = A4_HEIGHT_PT / A4_WIDTH_PT // ~1.4142
-export const RATIO_TOLERANCE = 0.03
+const RATIO_TOLERANCE = 0.03
 
 const PT_PER_MM = 2.83465
 

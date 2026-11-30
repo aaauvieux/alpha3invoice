@@ -41,7 +41,7 @@ export const newPasswordSchema = z
   })
 
 // Valores exactos que acepta el CHECK de app.tenants.entity_type (minúsculas).
-export const ENTITY_TYPES = ['empresa', 'profesional'] as const
+const ENTITY_TYPES = ['empresa', 'profesional'] as const
 
 export const onboardingSchema = z.object({
   legal_name: z

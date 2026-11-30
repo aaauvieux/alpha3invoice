@@ -13,7 +13,7 @@ export type ReceiptFilters = {
   page: number
 }
 
-export type ReceiptRow = {
+type ReceiptRow = {
   id: string
   fullNumber: string | null
   paymentDate: string | null
@@ -244,13 +244,3 @@ export async function getOverdueCollection(tenantId: string): Promise<number> {
 }
 
 // IDs de facturas con un estado de cobro (filtro de /facturas).
-export async function documentIdsWithPaymentStatus(tenantId: string, status: string): Promise<string[]> {
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .from('document_balances')
-    .select('document_id')
-    .eq('tenant_id', tenantId)
-    .eq('payment_status', status)
-  if (error) throw new Error(`No se pudo filtrar por estado de cobro: ${error.message}`)
-  return (data ?? []).map((row) => row.document_id ?? '').filter((id) => id !== '')
-}

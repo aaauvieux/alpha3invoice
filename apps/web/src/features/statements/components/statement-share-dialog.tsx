@@ -1,13 +1,13 @@
 'use client'
 
+import { runAction } from '@/lib/action-feedback'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, Link2, Mail, MessageCircle } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { inputClass } from '@/components/ui/field'
+import { SelectField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { formatTimestamp } from '@/lib/dates'
 import { buildMailtoUrl, buildWhatsAppUrl } from '../../documents/share/message'
 import { DEFAULT_SHARE_DAYS, SHARE_DAY_OPTIONS, type ShareDays } from '../../documents/share/days'
@@ -51,13 +51,13 @@ export function StatementShareDialog(props: StatementShareDialogProps) {
   async function generate() {
     setShare({ status: 'loading' })
     setCopied(false)
-    const result = await createStatementShareLink({
+    const result = await runAction(() => createStatementShareLink({
       customerId: props.customerId,
       periodo: props.periodo,
       desde: props.desde,
       hasta: props.hasta,
       days,
-    })
+    }), 'Enlace generado.')
     if (!result.ok) {
       setShare({ status: 'error', message: result.error })
       return
@@ -106,14 +106,14 @@ export function StatementShareDialog(props: StatementShareDialogProps) {
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="flex flex-1 flex-col gap-1.5">
-            <Label htmlFor="statement-days">Validez</Label>
-            <select id="statement-days" value={days} onChange={(event) => setDays(Number(event.target.value) as ShareDays)} className={inputClass}>
-              {SHARE_DAY_OPTIONS.map((option) => (
-                <option key={option} value={option}>
-                  {option} días
-                </option>
-              ))}
-            </select>
+
+            <SelectField
+              id="statement-days"
+              label="Validez"
+              value={String(days)}
+              onValueChange={(value) => setDays(Number(value) as ShareDays)}
+              options={SHARE_DAY_OPTIONS.map((option) => ({ value: String(option), label: `${option} días` }))}
+            />
           </div>
           <Button onClick={() => void generate()} disabled={share.status === 'loading'}>
             {share.status === 'loading' ? 'Generando…' : 'Generar enlace'}

@@ -10,7 +10,7 @@ import { shiftMonth } from './math'
 // así no hay desfase de zona horaria. "Mes actual" y "año" se calculan en Europe/Madrid (todayYmd).
 
 export type MonthPoint = { month: string; total: number }
-export type RecentInvoice = {
+type RecentInvoice = {
   id: string
   number: string
   // null = factura sin cliente identificado (consumidor final).
@@ -23,7 +23,7 @@ export type RecentInvoice = {
   // Estado de cobro (sólo facturas emitidas).
   paymentStatus: string | null
 }
-export type TopCustomer = { name: string; total: number; count: number }
+type TopCustomer = { name: string; total: number; count: number }
 
 export type DashboardData = {
   thisMonth: { total: number; count: number }

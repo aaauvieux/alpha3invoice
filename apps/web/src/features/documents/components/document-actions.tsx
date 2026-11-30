@@ -1,11 +1,15 @@
 'use client'
 
+import { runAction } from '@/lib/action-feedback'
 import { useState, useTransition } from 'react'
 import { Check, FileOutput, Receipt, X } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { inputClass } from '@/components/ui/field'
+import { SelectField } from '@/components/ui/field'
+import { Label } from '@/components/ui/label'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Textarea } from '@/components/ui/textarea'
 import { convertQuote, createCreditNote, invoiceDeliveryNotes, setQuoteStatus } from '../actions'
 import { REASON_MAX, RECTIFICATION_OPTIONS, SIMPLIFIED_RECTIFICATION_LABEL, type RectificationCode, validateReason } from '../rectification'
 
@@ -26,7 +30,7 @@ export function RectifyDialog({ documentId, simplified }: { documentId: string; 
     }
     setError(null)
     startTransition(async () => {
-      const result = await createCreditNote({ sourceId: documentId, type, reason, mode })
+      const result = await runAction(() => createCreditNote({ sourceId: documentId, type, reason, mode }), 'Rectificativa creada.')
       // Si tiene éxito la acción redirige a la rectificativa; sólo llega aquí en error.
       if (!result.ok) setError(result.error)
     })
@@ -51,13 +55,13 @@ export function RectifyDialog({ documentId, simplified }: { documentId: string; 
             {simplified ? (
               <p className="rounded-lg bg-muted px-3 py-2 text-sm text-foreground">{SIMPLIFIED_RECTIFICATION_LABEL}</p>
             ) : (
-              <select id="rect-type" value={type} onChange={(event) => setType(event.target.value as RectificationCode)} className={inputClass}>
-                {RECTIFICATION_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+              <SelectField
+                id="rect-type"
+                label="Tipo de rectificación"
+                value={type}
+                onValueChange={(value) => setType(value as RectificationCode)}
+                options={RECTIFICATION_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
+              />
             )}
             <p className="text-sm text-muted-foreground">
               {simplified
@@ -67,16 +71,13 @@ export function RectifyDialog({ documentId, simplified }: { documentId: string; 
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="rect-reason" className="text-sm font-medium text-zinc-800 dark:text-zinc-100">
-              Motivo
-            </label>
-            <textarea
+            <Label htmlFor="rect-reason">Motivo</Label>
+            <Textarea
               id="rect-reason"
               rows={3}
               maxLength={REASON_MAX}
               value={reason}
               onChange={(event) => setReason(event.target.value)}
-              className={inputClass}
             />
             <p className="text-right text-sm text-muted-foreground">
               {reason.length}/{REASON_MAX}
@@ -84,21 +85,23 @@ export function RectifyDialog({ documentId, simplified }: { documentId: string; 
           </div>
 
           <fieldset className="flex flex-col gap-2">
-            <legend className="text-sm font-medium text-zinc-800 dark:text-zinc-100">Modo</legend>
-            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 has-checked:border-brand has-checked:bg-accent">
-              <input type="radio" name="rect-mode" checked={mode === 'full'} onChange={() => setMode('full')} className="mt-1 accent-brand" />
-              <span className="text-sm">
-                <span className="block font-medium text-foreground">Anular la factura completa</span>
-                <span className="block text-muted-foreground">Copia todas las líneas con cantidad negativa.</span>
-              </span>
-            </label>
-            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 has-checked:border-brand has-checked:bg-accent">
-              <input type="radio" name="rect-mode" checked={mode === 'partial'} onChange={() => setMode('partial')} className="mt-1 accent-brand" />
-              <span className="text-sm">
-                <span className="block font-medium text-foreground">Rectificar parcialmente</span>
-                <span className="block text-muted-foreground">Las mismas líneas en negativo para que quites o ajustes las que no cambian.</span>
-              </span>
-            </label>
+            <legend className="text-sm font-medium text-foreground">Modo</legend>
+            <RadioGroup value={mode} onValueChange={(value) => setMode(value as typeof mode)} className="gap-2">
+              <Label htmlFor="rect-mode-full" className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 font-normal has-[[data-state=checked]]:border-brand has-[[data-state=checked]]:bg-accent">
+                <RadioGroupItem id="rect-mode-full" value="full" className="mt-1" />
+                <span className="text-sm">
+                  <span className="block font-medium text-foreground">Anular la factura completa</span>
+                  <span className="block text-muted-foreground">Copia todas las líneas con cantidad negativa.</span>
+                </span>
+              </Label>
+              <Label htmlFor="rect-mode-partial" className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 font-normal has-[[data-state=checked]]:border-brand has-[[data-state=checked]]:bg-accent">
+                <RadioGroupItem id="rect-mode-partial" value="partial" className="mt-1" />
+                <span className="text-sm">
+                  <span className="block font-medium text-foreground">Rectificar parcialmente</span>
+                  <span className="block text-muted-foreground">Las mismas líneas en negativo para que quites o ajustes las que no cambian.</span>
+                </span>
+              </Label>
+            </RadioGroup>
           </fieldset>
 
           {error ? <Alert tone="error">{error}</Alert> : null}
@@ -125,7 +128,7 @@ export function QuoteStatusActions({ id, status }: { id: string; status: string 
   function change(next: 'issued' | 'accepted' | 'rejected') {
     setError(null)
     startTransition(async () => {
-      const result = await setQuoteStatus({ id, status: next })
+      const result = await runAction(() => setQuoteStatus({ id, status: next }), 'Estado del presupuesto actualizado.')
       if (!result.ok) setError(result.error)
     })
   }
@@ -164,7 +167,7 @@ export function QuoteConvertActions({ id }: { id: string }) {
   function convert(target: 'invoice' | 'delivery_note') {
     setError(null)
     startTransition(async () => {
-      const result = await convertQuote({ id, target })
+      const result = await runAction(() => convertQuote({ id, target }), 'Presupuesto convertido.')
       if (!result.ok) setError(result.error)
     })
   }
@@ -197,7 +200,7 @@ export function FacturarButton({ id }: { id: string }) {
         onClick={() =>
           startTransition(async () => {
             setError(null)
-            const result = await invoiceDeliveryNotes({ ids: [id] })
+            const result = await runAction(() => invoiceDeliveryNotes({ ids: [id] }), 'Factura creada a partir de los albaranes.')
             if (!result.ok) setError(result.error)
           })
         }

@@ -14,9 +14,9 @@ export type SourceLine = {
   surcharge_rate: number
 }
 
-export type NewLine = SourceLine
+type NewLine = SourceLine
 
-export type NewDraftHeader = {
+type NewDraftHeader = {
   customer_id: string | null
   invoice_type: string | null
   discount_pct: number

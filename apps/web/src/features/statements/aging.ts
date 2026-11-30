@@ -36,11 +36,11 @@ export type CustomerAging = {
 
 export type AgingTotals = Record<Bucket, number> & { total: number; count: number }
 
-export function isBucket(value: string): value is Bucket {
+function isBucket(value: string): value is Bucket {
   return (BUCKETS as readonly string[]).includes(value)
 }
 
-export function emptyBuckets(): Record<Bucket, number> {
+function emptyBuckets(): Record<Bucket, number> {
   return { current: 0, '1-30': 0, '31-60': 0, '61-90': 0, '90+': 0 }
 }
 

@@ -98,7 +98,3 @@ export function requiresCustomer(kind: DocKind, invoiceType: string | null): boo
   if (kind === 'invoice') return invoiceType !== 'F2'
   return false
 }
-
-export function kindOfRow(docType: string): DocKind {
-  return isDocKind(docType) ? docType : 'invoice'
-}

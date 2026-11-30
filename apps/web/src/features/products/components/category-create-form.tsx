@@ -1,14 +1,16 @@
 'use client'
 
+import { useActionFeedback } from '@/lib/action-feedback'
 import { useActionState, useEffect, useRef } from 'react'
 import { Alert } from '@/components/ui/alert'
-import { inputClass } from '@/components/ui/field'
+import { Field } from '@/components/ui/field'
 import { SubmitButton } from '@/components/ui/submit-button'
 import { createCategory } from '../actions'
 import type { CategoryFormState } from '../state'
 
 export function CategoryCreateForm() {
   const [state, formAction] = useActionState<CategoryFormState, FormData>(createCategory, null)
+  useActionFeedback(state)
   const formRef = useRef<HTMLFormElement>(null)
 
   // Tras crear con éxito, limpia el campo para la siguiente categoría.
@@ -21,24 +23,15 @@ export function CategoryCreateForm() {
   return (
     <form ref={formRef} action={formAction} className="space-y-3" noValidate>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <label htmlFor="category-name" className="block text-sm font-medium text-zinc-800">
-            Nueva categoría
-          </label>
-          <input
+        <div className="min-w-0 flex-1">
+          <Field
             id="category-name"
             name="name"
+            label="Nueva categoría"
             defaultValue={state?.values?.name ?? ''}
-            aria-invalid={Boolean(nameError)}
-            aria-describedby={nameError ? 'category-name-error' : undefined}
-            className={inputClass}
+            errors={state?.fieldErrors?.name}
             placeholder="Por ejemplo, Servicios de consultoría"
           />
-          {nameError ? (
-            <p id="category-name-error" className="text-sm text-red-700">
-              {nameError}
-            </p>
-          ) : null}
         </div>
         <div className="sm:w-44 sm:pt-7">
           <SubmitButton pendingLabel="Creando…">Crear categoría</SubmitButton>

@@ -1,4 +1,4 @@
-export type FiscalIdKind = 'dni' | 'nie' | 'cif'
+type FiscalIdKind = 'dni' | 'nie' | 'cif'
 
 export type FiscalIdCheck =
   | { valid: true; kind: FiscalIdKind; normalized: string }

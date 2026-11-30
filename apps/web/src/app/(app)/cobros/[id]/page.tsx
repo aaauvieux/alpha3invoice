@@ -1,10 +1,12 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
+import { Breadcrumbs } from '@/components/breadcrumbs'
 import { notFound, redirect } from 'next/navigation'
 import { connection } from 'next/server'
-import { ChevronLeft, FileText, Download } from 'lucide-react'
+import { FileText } from 'lucide-react'
 import * as z from 'zod'
 import { Alert } from '@/components/ui/alert'
+import { PageHeader } from '@/components/page-header'
 import { Card } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { PaymentBadge } from '@/features/payments/components/payment-badge'
@@ -41,32 +43,28 @@ async function CobroDetail({ params }: { params: Params }) {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="space-y-3">
-        <Link href="/cobros" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ChevronLeft className="size-4" aria-hidden />
-          Cobros
-        </Link>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 space-y-2">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="num text-2xl font-semibold tracking-tight text-foreground">{receipt.full_number ?? 'Cobro sin número'}</h1>
+        <Breadcrumbs items={[{ label: 'Cobros', href: '/cobros' }, { label: receipt.full_number ?? 'Cobro sin número' }]} />
+        <PageHeader
+          title={receipt.full_number ?? 'Cobro sin número'}
+          description={
+            <span className="flex flex-wrap items-center gap-2">
               <PaymentBadge info={receiptStatusBadge(receipt.status)} />
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {formatDateOnly(receipt.payment_date)} · {methodLabel(receipt.method)}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <a href={`/cobros/${receipt.id}/pdf`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-3.5 py-2 text-sm font-medium text-foreground hover:bg-muted">
-              <FileText className="size-4" aria-hidden />
-              Ver PDF
-            </a>
-            <a href={`/cobros/${receipt.id}/pdf?download=1`} className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-3.5 py-2 text-sm font-medium text-foreground hover:bg-muted">
-              <Download className="size-4" aria-hidden />
-              Descargar
-            </a>
-          </div>
-        </div>
-        <ReceiptActions id={receipt.id} customerId={receipt.customer_id} unapplied={receipt.unapplied} status={receipt.status} />
+              <span>
+                {formatDateOnly(receipt.payment_date)} · {methodLabel(receipt.method)}
+              </span>
+            </span>
+          }
+          secondary={[{ label: 'Descargar', href: `/cobros/${receipt.id}/pdf?download=1` }]}
+          actions={
+            <>
+              <a href={`/cobros/${receipt.id}/pdf`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-lg border border-input bg-background px-3.5 py-2 text-sm font-medium text-foreground hover:bg-muted">
+                <FileText className="size-4" aria-hidden />
+                Ver PDF
+              </a>
+              <ReceiptActions id={receipt.id} customerId={receipt.customer_id} unapplied={receipt.unapplied} status={receipt.status} />
+            </>
+          }
+        />
       </div>
 
       {cancelled ? (

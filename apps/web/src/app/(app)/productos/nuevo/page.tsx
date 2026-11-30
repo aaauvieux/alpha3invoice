@@ -1,8 +1,8 @@
 import { Suspense } from 'react'
-import Link from 'next/link'
+import { Breadcrumbs } from '@/components/breadcrumbs'
+import { PageHeader } from '@/components/page-header'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
-import { ChevronLeft } from 'lucide-react'
 import { ProductForm } from '@/features/products/components/product-form'
 import { PRODUCT_CREATE_DEFAULTS } from '@/features/products/form-defaults'
 import { getTenantDefaultVatRate } from '@/features/branding/queries'
@@ -39,12 +39,9 @@ async function NuevoProducto() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div className="space-y-2">
-        <Link href="/productos" className="inline-flex items-center gap-1 text-sm text-zinc-600 hover:text-zinc-900">
-          <ChevronLeft className="size-4" aria-hidden />
-          Productos
-        </Link>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Nuevo producto</h1>
+      <div className="space-y-3">
+        <Breadcrumbs items={[{ label: 'Productos', href: "/productos" }, { label: 'Nuevo producto' }]} />
+        <PageHeader title="Nuevo producto" />
       </div>
       <div className="rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
         <ProductForm

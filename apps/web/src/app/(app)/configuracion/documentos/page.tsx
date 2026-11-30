@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { Alert } from '@/components/ui/alert'
+import { FormGuard } from '@/components/ui/form-guard'
 import { BackgroundSection, LogoSection, type ImageKind } from '@/features/branding/components/image-sections'
 import { DocTypeTabs } from '@/features/branding/components/doc-type-tabs'
 import { CreditNoteToggleForm, DefaultPaymentTermsForm, DefaultVatForm, DeliveryValuedForm, SimplifiedLimitForm } from '@/features/branding/components/settings-forms'
@@ -82,67 +83,78 @@ async function Documentos({ searchParams }: { searchParams: SearchParams }) {
         </Alert>
       ) : null}
 
-      {docType === 'credit_note' ? (
-        <section className="space-y-4 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
-          <h2 className="text-base font-semibold text-zinc-900">Plantilla de la rectificativa</h2>
-          <CreditNoteToggleForm usesInvoice={inherits} canEdit={canEdit} />
-        </section>
-      ) : null}
+      <FormGuard>
+        <div className="space-y-6">
+          {docType === 'credit_note' ? (
+            <section className="space-y-4 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
+              <h2 className="text-base font-semibold text-zinc-900">Plantilla de la rectificativa</h2>
+              <CreditNoteToggleForm usesInvoice={inherits} canEdit={canEdit} />
+            </section>
+          ) : null}
 
-      <section className="space-y-5 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
-        <h2 className="text-base font-semibold text-zinc-900">Diseño</h2>
-        <TemplateEditor
-          key={docType}
-          docType={docType}
-          readOnlyMessage={readOnlyMessage}
-          accentFallback={accentFallback(branding.brand)}
-          initial={{
-            top: shown?.margin_top_mm ?? DEFAULT_MARGINS_MM.top,
-            bottom: shown?.margin_bottom_mm ?? DEFAULT_MARGINS_MM.bottom,
-            left: shown?.margin_left_mm ?? DEFAULT_MARGINS_MM.left,
-            right: shown?.margin_right_mm ?? DEFAULT_MARGINS_MM.right,
-            accent: shown?.accent_color ?? null,
-            footer: shown?.footer_text ?? null,
-            showLogo: shown?.show_logo ?? true,
-          }}
-        />
-      </section>
+          <section aria-labelledby="docs-design" className="space-y-5 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
+            <h2 id="docs-design" className="text-base font-semibold text-zinc-900">Diseño</h2>
+            <TemplateEditor
+              key={docType}
+              docType={docType}
+              readOnlyMessage={readOnlyMessage}
+              accentFallback={accentFallback(branding.brand)}
+              initial={{
+                top: shown?.margin_top_mm ?? DEFAULT_MARGINS_MM.top,
+                bottom: shown?.margin_bottom_mm ?? DEFAULT_MARGINS_MM.bottom,
+                left: shown?.margin_left_mm ?? DEFAULT_MARGINS_MM.left,
+                right: shown?.margin_right_mm ?? DEFAULT_MARGINS_MM.right,
+                accent: shown?.accent_color ?? null,
+                footer: shown?.footer_text ?? null,
+                showLogo: shown?.show_logo ?? true,
+              }}
+            />
+          </section>
 
-      {docType === 'delivery_note' ? (
-        <section className="space-y-5 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
-          <h2 className="text-base font-semibold text-zinc-900">Valoración de albaranes</h2>
-          <DeliveryValuedForm current={branding.deliveryNoteValued} canEdit={canEdit} />
-        </section>
-      ) : null}
+          <section aria-labelledby="docs-background" data-guard-ignore className="space-y-5 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
+            <h2 id="docs-background" className="text-base font-semibold text-zinc-900">Fondo</h2>
+            <BackgroundSection docType={docType} canEdit={editable} kind={backgroundKind} />
+          </section>
 
-      {docType === 'invoice' ? (
-        <section className="space-y-5 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
-          <h2 className="text-base font-semibold text-zinc-900">Factura simplificada</h2>
-          <SimplifiedLimitForm current={branding.simplifiedLimit} canEdit={canEdit} />
-        </section>
-      ) : null}
+          <section aria-labelledby="docs-logo" data-guard-ignore className="space-y-5 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
+            <h2 id="docs-logo" className="text-base font-semibold text-zinc-900">Logo</h2>
+            <LogoSection canEdit={canEdit} kind={logoKind} />
+          </section>
 
-      {docType === 'invoice' ? (
-        <section className="space-y-5 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
-          <h2 className="text-base font-semibold text-zinc-900">Condiciones de pago</h2>
-          <DefaultPaymentTermsForm current={branding.defaultPaymentTermsDays} canEdit={canEdit} />
-        </section>
-      ) : null}
+          <section aria-labelledby="docs-taxes" className="space-y-8 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
+            <div>
+              <h2 id="docs-taxes" className="text-base font-semibold text-zinc-900">Impuestos y condiciones</h2>
+              <p className="text-sm text-zinc-500">Cada bloque se guarda por separado.</p>
+            </div>
 
-      <section className="space-y-5 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
-        <h2 className="text-base font-semibold text-zinc-900">Fondo de página</h2>
-        <BackgroundSection docType={docType} canEdit={editable} kind={backgroundKind} />
-      </section>
+            <div className="space-y-4">
+              <h3 className="text-sm font-semibold text-zinc-900">IVA por defecto</h3>
+              <DefaultVatForm rates={rates} current={branding.defaultVatRate} canEdit={canEdit} />
+            </div>
 
-      <section className="space-y-5 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
-        <h2 className="text-base font-semibold text-zinc-900">Logo</h2>
-        <LogoSection canEdit={canEdit} kind={logoKind} />
-      </section>
+            {docType === 'invoice' ? (
+              <div className="space-y-4 border-t border-zinc-200 pt-8">
+                <h3 className="text-sm font-semibold text-zinc-900">Factura simplificada</h3>
+                <SimplifiedLimitForm current={branding.simplifiedLimit} canEdit={canEdit} />
+              </div>
+            ) : null}
 
-      <section className="space-y-5 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
-        <h2 className="text-base font-semibold text-zinc-900">IVA por defecto</h2>
-        <DefaultVatForm rates={rates} current={branding.defaultVatRate} canEdit={canEdit} />
-      </section>
+            {docType === 'invoice' ? (
+              <div className="space-y-4 border-t border-zinc-200 pt-8">
+                <h3 className="text-sm font-semibold text-zinc-900">Condiciones de pago</h3>
+                <DefaultPaymentTermsForm current={branding.defaultPaymentTermsDays} canEdit={canEdit} />
+              </div>
+            ) : null}
+
+            {docType === 'delivery_note' ? (
+              <div className="space-y-4 border-t border-zinc-200 pt-8">
+                <h3 className="text-sm font-semibold text-zinc-900">Valoración de albaranes</h3>
+                <DeliveryValuedForm current={branding.deliveryNoteValued} canEdit={canEdit} />
+              </div>
+            ) : null}
+          </section>
+        </div>
+      </FormGuard>
     </div>
   )
 }

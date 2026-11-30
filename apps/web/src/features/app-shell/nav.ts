@@ -14,7 +14,7 @@ import {
   Wallet,
 } from 'lucide-react'
 
-export type NavItem = { href: string; label: string; icon: LucideIcon }
+type NavItem = { href: string; label: string; icon: LucideIcon }
 export type NavSection = { title: string | null; items: NavItem[] }
 
 export const NAV_SECTIONS: NavSection[] = [

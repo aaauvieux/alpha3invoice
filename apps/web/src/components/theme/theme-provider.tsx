@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 export type Theme = 'light' | 'dark' | 'system'
 
-export const THEME_STORAGE_KEY = 'alpha3-theme'
+const THEME_STORAGE_KEY = 'alpha3-theme'
 
 type ThemeContextValue = {
   theme: Theme

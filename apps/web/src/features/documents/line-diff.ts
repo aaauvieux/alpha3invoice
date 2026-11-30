@@ -7,7 +7,7 @@
 //   3. fijar la posición definitiva y los datos de las existentes
 //   4. insertar las nuevas
 
-export const TEMP_POSITION_OFFSET = 100_000
+const TEMP_POSITION_OFFSET = 100_000
 
 export type IncomingLine = { id: string | null }
 
