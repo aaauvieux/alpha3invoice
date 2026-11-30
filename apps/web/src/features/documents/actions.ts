@@ -8,6 +8,7 @@ import { diffLines, finalPosition, tempPosition } from './line-diff'
 import { issueSchema, parseDraft, type IssuePathErrors, type ParsedDraft } from './schema'
 import { getInvoiceBreakdown } from './queries'
 import { matchKnownDbMessage } from './db-messages'
+import { ensureStoredInvoicePdf } from './pdf/service'
 
 export type DbTotals = {
   taxBase: number
@@ -269,10 +270,19 @@ export async function issueInvoice(input: unknown): Promise<ActionResult> {
     return { ok: false, error: friendlyDbError(error.message, 'No se pudo emitir la factura. Revisa los datos e inténtalo de nuevo.') }
   }
 
+  // Generar el PDF no bloquea la emisión: si falla, la ruta /pdf lo generará después.
+  let pdfFailed = false
+  try {
+    await ensureStoredInvoicePdf(tenantId, parsed.data.id)
+  } catch (pdfError) {
+    console.error('issue: pdf generation failed', parsed.data.id, pdfError)
+    pdfFailed = true
+  }
+
   revalidatePath('/facturas')
   revalidatePath(`/facturas/${parsed.data.id}`)
   revalidatePath('/dashboard')
-  redirect(`/facturas/${parsed.data.id}?emitida=1`)
+  redirect(`/facturas/${parsed.data.id}?emitida=1${pdfFailed ? '&pdf=error' : ''}`)
 }
 
 export async function deleteDraft(id: string): Promise<ActionResult> {

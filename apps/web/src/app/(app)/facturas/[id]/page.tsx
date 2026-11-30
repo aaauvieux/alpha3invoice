@@ -21,7 +21,7 @@ import { getActiveTenant } from '@/lib/tenant'
 export const metadata = { title: 'Factura · Alpha3Invoice' }
 
 type Params = Promise<{ id: string }>
-type SearchParams = Promise<{ emitida?: string; duplicada?: string; guardado?: string }>
+type SearchParams = Promise<{ emitida?: string; duplicada?: string; guardado?: string; pdf?: string }>
 
 export default function FacturaPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   return (
@@ -64,6 +64,14 @@ async function FacturaDetail({ params, searchParams }: { params: Params; searchP
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Borrador</h1>
             <span className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Borrador</span>
+            <a
+              href={`/facturas/${doc.id}/pdf`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm font-medium text-zinc-700 underline-offset-4 hover:text-zinc-900 hover:underline"
+            >
+              Vista previa PDF
+            </a>
           </div>
           <p className="text-sm text-zinc-500">
             {billing.entityType === 'profesional' ? 'Profesional' : 'Empresa'} · Sin número hasta emitir.
@@ -101,6 +109,7 @@ async function FacturaDetail({ params, searchParams }: { params: Params; searchP
     operation_date: doc.operation_date,
     due_date: doc.due_date,
     customer_name: doc.customer_name,
+    customer_email: doc.customer_email,
     customer_nif: doc.customer_nif,
     customer_address: doc.customer_address,
     customer_postal_code: doc.customer_postal_code,
@@ -147,6 +156,8 @@ async function FacturaDetail({ params, searchParams }: { params: Params; searchP
       }))}
       balance={balance}
       flash={flash}
+      pdfWarning={flags.pdf === 'error'}
+      companyName={active.tenant.legal_name}
     />
   )
 }

@@ -1,8 +1,9 @@
 import Link from 'next/link'
-import { ChevronLeft, FileText } from 'lucide-react'
+import { ChevronLeft, Download, FileText } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { DuplicateButton } from './duplicate-button'
+import { ShareDialog } from './share-dialog'
 import { LegacyBadge, StatusBadge, invoiceTypeLabel } from './status-badge'
 
 export type ReadonlyDocument = {
@@ -14,6 +15,7 @@ export type ReadonlyDocument = {
   operation_date: string | null
   due_date: string | null
   customer_name: string | null
+  customer_email: string | null
   customer_nif: string | null
   customer_address: string | null
   customer_postal_code: string | null
@@ -58,15 +60,18 @@ export function InvoiceReadonly({
   breakdown,
   balance,
   flash,
+  pdfWarning = false,
+  companyName,
 }: {
   doc: ReadonlyDocument
   lines: ReadonlyLine[]
   breakdown: ReadonlyBreakdown[]
   balance: number | null
   flash: { tone: 'success'; text: string } | null
+  pdfWarning?: boolean
+  companyName: string
 }) {
   const isLegacy = doc.legacy_table !== null
-  const pdfIsExternal = doc.pdf_path !== null && /^https?:\/\//.test(doc.pdf_path)
   const issuedNumber = doc.full_number ?? 'Factura'
 
   return (
@@ -88,25 +93,30 @@ export function InvoiceReadonly({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {pdfIsExternal ? (
-              <a
-                href={doc.pdf_path ?? undefined}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
-              >
-                <FileText className="size-4" aria-hidden />
-                Abrir PDF
-              </a>
-            ) : (
-              <span
-                aria-disabled="true"
-                className="inline-flex cursor-not-allowed items-center gap-2 rounded-lg border border-zinc-200 px-3.5 py-2 text-sm text-zinc-400"
-              >
-                <FileText className="size-4" aria-hidden />
-                PDF (próximamente)
-              </span>
-            )}
+            <a
+              href={`/facturas/${doc.id}/pdf`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
+            >
+              <FileText className="size-4" aria-hidden />
+              Ver PDF
+            </a>
+            <a
+              href={`/facturas/${doc.id}/pdf?download=1`}
+              className="inline-flex items-center gap-2 rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50"
+            >
+              <Download className="size-4" aria-hidden />
+              Descargar
+            </a>
+            <ShareDialog
+              documentId={doc.id}
+              fullNumber={doc.full_number}
+              total={doc.total}
+              customerName={doc.customer_name}
+              customerEmail={doc.customer_email}
+              companyName={companyName}
+            />
             {isLegacy ? null : <DuplicateButton documentId={doc.id} />}
           </div>
         </div>
@@ -114,6 +124,11 @@ export function InvoiceReadonly({
 
       {flash ? (
         <Alert text={flash.text} />
+      ) : null}
+      {pdfWarning ? (
+        <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
+          La factura se emitió, pero no se pudo generar el PDF. Se volverá a intentar al abrirlo.
+        </div>
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-3">
