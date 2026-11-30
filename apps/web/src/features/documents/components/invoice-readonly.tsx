@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ChevronLeft, Download, FileText } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { formatCurrency } from '@/lib/format'
 import { formatDateOnly, todayInMadrid } from '@/lib/dates'
@@ -11,6 +12,8 @@ import { DuplicateButton } from './duplicate-button'
 import { ShareDialog } from './share-dialog'
 import { FacturarButton, QuoteConvertActions, QuoteStatusActions, RectifyDialog } from './document-actions'
 import { LegacyBadge, StatusBadge, invoiceTypeLabel } from './status-badge'
+import { PaymentBadge } from '../../payments/components/payment-badge'
+import { paymentStatusBadge, methodLabel } from '../../payments/status'
 import { cn } from '@/lib/utils'
 
 export type ReadonlyDocument = {
@@ -64,7 +67,10 @@ export type ReadonlyBreakdown = {
 
 export type LinkedDoc = { id: string; fullNumber: string | null; issueDate: string | null; total: number; status: string }
 
-export type ReadonlyBalance = { total: number; paid: number; rectified: number; balance: number }
+export type ReadonlyBalance = { total: number; paid: number; rectified: number; balance: number; paymentStatus: string | null; dueDate: string | null }
+
+// Cobro que aplica a la factura (recibo).
+export type ReadonlyPayment = { id: string; fullNumber: string | null; paymentDate: string | null; method: string; status: string; amount: number }
 
 export type ReadonlyConversion = { convertedCount: number; targetNumbers: string[]; invoiced: boolean }
 
@@ -80,6 +86,7 @@ export function DocumentReadonly({
   rectifications,
   conversion,
   valued,
+  payments,
 }: {
   kind: DocKind
   doc: ReadonlyDocument
@@ -91,6 +98,7 @@ export function DocumentReadonly({
   rectifications: LinkedDoc[]
   conversion: ReadonlyConversion | null
   valued: boolean
+  payments: ReadonlyPayment[]
 }) {
   const isLegacy = doc.legacy_table !== null
   const number = doc.full_number ?? `${KIND_LABEL[kind]} sin número`
@@ -112,7 +120,7 @@ export function DocumentReadonly({
           <div className="min-w-0 space-y-2">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="num text-2xl font-semibold tracking-tight text-foreground">{number}</h1>
-              {kind === 'invoice' ? <StatusBadge status={doc.status} balance={balance?.balance ?? null} /> : <BadgeChip badge={badge} />}
+              {kind === 'invoice' && doc.status !== 'draft' ? <PaymentBadge info={paymentStatusBadge(balance?.paymentStatus)} /> : kind === 'invoice' ? <StatusBadge status={doc.status} /> : <BadgeChip badge={badge} />}
               {conversion?.convertedCount && kind === 'quote' ? <BadgeChip badge={convertedBadge()} /> : null}
               {simplified && kind === 'invoice' ? <Badge variant="outline">Simplificada</Badge> : null}
               {isLegacy ? <LegacyBadge /> : null}
@@ -227,7 +235,14 @@ export function DocumentReadonly({
 
         {showCobro ? (
           <Card className="space-y-4 p-6">
-            <h2 className="text-sm font-semibold text-foreground">Cobro</h2>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold text-foreground">Cobro</h2>
+              {kind === 'invoice' && balance && balance.balance > 0 && !isLegacy ? (
+                <Button asChild size="sm">
+                  <Link href={`/cobros/nuevo?factura=${doc.id}`}>Registrar cobro</Link>
+                </Button>
+              ) : null}
+            </div>
             <dl className="space-y-3 text-sm">
               <Row label="Total" value={formatCurrency(doc.total)} strong />
               {balance ? (
@@ -239,7 +254,29 @@ export function DocumentReadonly({
               ) : (
                 <Row label="Pendiente de cobro" value="—" />
               )}
+              <div className="flex items-baseline justify-between gap-4 text-foreground/80">
+                <dt>Vencimiento</dt>
+                <dd className="num">{balance?.dueDate ? formatDateOnly(balance.dueDate) : doc.due_date ? formatDateOnly(doc.due_date) : 'Sin vencimiento'}</dd>
+              </div>
             </dl>
+            {payments.length > 0 ? (
+              <div className="space-y-2 border-t border-border pt-4">
+                <p className="text-sm font-medium text-foreground">Cobros aplicados</p>
+                <ul className="space-y-1.5 text-sm">
+                  {payments.map((payment) => (
+                    <li key={payment.id} className="flex flex-wrap items-center justify-between gap-2">
+                      <Link href={`/cobros/${payment.id}`} className="num font-medium text-brand underline-offset-4 hover:underline">
+                        {payment.fullNumber ?? 'Cobro'}
+                      </Link>
+                      <span className="text-muted-foreground">
+                        {payment.paymentDate ? formatDateOnly(payment.paymentDate) : '—'} · {methodLabel(payment.method)}
+                      </span>
+                      <span className="num">{formatCurrency(payment.amount)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </Card>
         ) : (
           <Card className="space-y-3 p-6">

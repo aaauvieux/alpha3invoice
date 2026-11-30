@@ -11,6 +11,7 @@ import { processBackground, processLogo, type ProcessedImage } from './image-pro
 import { MAX_UPLOAD_BYTES, validateUpload } from './image-validation'
 import { docTypeSchema, fieldErrorsOf, parseVatRate, templateSettingsSchema } from './schema'
 import { isSimplifiedLimit } from '../documents/simplified'
+import { termsFromForm } from '../customers/schema'
 import type { DocType } from './template'
 
 export type BrandingState = {
@@ -399,4 +400,25 @@ export async function saveDeliveryValued(_prev: BrandingState, formData: FormDat
 
   revalidateBranding()
   return { success: valued ? 'Los albaranes se imprimen valorados.' : 'Los albaranes se imprimen sin valorar.' }
+}
+
+// Condiciones de pago por defecto de la empresa (0–365 días). Sólo propietario y administrador.
+export async function saveDefaultPaymentTerms(_prev: BrandingState, formData: FormData): Promise<BrandingState> {
+  const choice = String(formData.get('default_payment_terms') ?? '')
+  const custom = String(formData.get('default_payment_terms_custom') ?? '')
+  const terms = termsFromForm(choice, custom)
+  if (!terms.ok) return { error: terms.error }
+  if (terms.value === null) return { error: 'Selecciona un plazo de pago.' }
+  const access = await requireManager()
+  if ('error' in access) return { error: access.error }
+
+  const supabase = await createClient()
+  const { error } = await supabase.from('tenants').update({ default_payment_terms_days: terms.value }).eq('id', access.tenantId)
+  if (error) {
+    console.error('saveDefaultPaymentTerms', error.code)
+    return { error: 'No se pudo guardar. Inténtalo de nuevo.' }
+  }
+
+  revalidateBranding()
+  return { success: terms.value === 0 ? 'Condiciones por defecto: contado.' : `Condiciones por defecto: ${terms.value} días.` }
 }

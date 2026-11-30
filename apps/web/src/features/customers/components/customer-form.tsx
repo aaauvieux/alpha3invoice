@@ -6,7 +6,8 @@ import { Alert } from '@/components/ui/alert'
 import { Field, inputClass } from '@/components/ui/field'
 import { SubmitButton } from '@/components/ui/submit-button'
 import { createCustomer, updateCustomer, type CustomerFormState } from '../actions'
-import { SPAIN } from '../schema'
+import { MAX_PAYMENT_TERMS } from '../../payments/due-date'
+import { SPAIN, TERMS_CUSTOM } from '../schema'
 
 type CustomerFormProps = {
   mode: 'create' | 'edit'
@@ -24,6 +25,7 @@ export function CustomerForm({ mode, id, defaults }: CustomerFormProps) {
 
   const [countryCode, setCountryCode] = useState(value('country_code') || 'ES')
   const [nif, setNif] = useState(value('nif'))
+  const [termsChoice, setTermsChoice] = useState(value('payment_terms'))
 
   const isForeign = countryCode === 'XX'
 
@@ -149,6 +151,43 @@ export function CustomerForm({ mode, id, defaults }: CustomerFormProps) {
           className="sm:col-span-2"
           hint="Opcional. Se guarda sin espacios."
         />
+        <div className="space-y-1.5">
+          <label htmlFor="payment_terms" className="block text-sm font-medium text-zinc-800">
+            Condiciones de pago
+          </label>
+          <select
+            id="payment_terms"
+            name="payment_terms"
+            value={termsChoice}
+            onChange={(event) => setTermsChoice(event.target.value)}
+            aria-invalid={Boolean(errors('payment_terms'))}
+            className={inputClass}
+          >
+            <option value="">Usar las de la empresa</option>
+            <option value="0">Contado</option>
+            <option value="15">15 días</option>
+            <option value="30">30 días</option>
+            <option value="45">45 días</option>
+            <option value="60">60 días</option>
+            <option value="90">90 días</option>
+            <option value={TERMS_CUSTOM}>Personalizado</option>
+          </select>
+          {errors('payment_terms') ? (
+            <p className="text-sm text-red-700">{errors('payment_terms')?.[0]}</p>
+          ) : (
+            <p className="text-sm text-zinc-500">Determina el vencimiento de sus facturas.</p>
+          )}
+        </div>
+        {termsChoice === TERMS_CUSTOM ? (
+          <Field
+            id="payment_terms_custom"
+            label="Días hasta el vencimiento"
+            inputMode="numeric"
+            defaultValue={value('payment_terms_custom')}
+            errors={errors('payment_terms_custom')}
+            hint={`Entre 0 y ${MAX_PAYMENT_TERMS} días.`}
+          />
+        ) : null}
       </Section>
 
       <Section title="Notas">

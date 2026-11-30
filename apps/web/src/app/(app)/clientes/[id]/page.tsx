@@ -8,34 +8,35 @@ import { Card } from '@/components/ui/card'
 import { DeleteCustomerDialog } from '@/features/customers/components/delete-customer-dialog'
 import { toggleCustomerActive } from '@/features/customers/actions'
 import { getCustomer } from '@/features/customers/queries'
+import { CustomerCobros } from '@/features/payments/components/customer-cobros'
 import { formatIban } from '@/lib/validators/iban'
 import { getActiveTenant } from '@/lib/tenant'
 
 export const metadata = { title: 'Cliente · Alpha3Invoice' }
 
 type Params = Promise<{ id: string }>
+type SearchParams = Promise<{ tab?: string }>
 
-export default function ClienteFichaPage({ params }: { params: Params }) {
+export default function ClienteFichaPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   return (
     <Suspense fallback={null}>
-      <ClienteFicha params={params} />
+      <ClienteFicha params={params} searchParams={searchParams} />
     </Suspense>
   )
 }
 
-const TABS = ['Documentos', 'Cobros', 'Proyectos'] as const
-
-async function ClienteFicha({ params }: { params: Params }) {
+async function ClienteFicha({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   await connection()
   const { id } = await params
   if (!z.uuid().safeParse(id).success) notFound()
+  const { tab } = await searchParams
 
   const active = await getActiveTenant()
   if (!active) redirect('/')
 
   const customer = await getCustomer(active.tenant.id, id)
   if (!customer) notFound()
-
+  const section = tab === 'cobros' ? 'cobros' : 'documentos'
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -99,26 +100,38 @@ async function ClienteFicha({ params }: { params: Params }) {
       </Card>
 
       <nav aria-label="Secciones del cliente" className="flex gap-1 border-b border-zinc-200">
-        {TABS.map((tab, index) => (
-          <span
-            key={tab}
-            aria-current={index === 0 ? 'true' : undefined}
-            aria-disabled="true"
-            className={`-mb-px border-b-2 px-3 pb-3 text-sm ${
-              index === 0 ? 'border-brand font-medium text-zinc-900' : 'border-transparent text-zinc-400'
-            }`}
-          >
-            {tab}
-          </span>
-        ))}
+        <TabLink href={`/clientes/${customer.id}`} active={section === 'documentos'}>
+          Documentos
+        </TabLink>
+        <TabLink href={`/clientes/${customer.id}?tab=cobros`} active={section === 'cobros'}>
+          Cobros
+        </TabLink>
+        <span aria-disabled="true" className="-mb-px border-b-2 border-transparent px-3 pb-3 text-sm text-zinc-400">
+          Proyectos
+        </span>
       </nav>
-      <Card className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-        <p className="text-base font-medium text-zinc-900">Próximamente</p>
-        <p className="max-w-sm text-sm text-zinc-500">
-          Los documentos, cobros y proyectos de este cliente se mostrarán aquí.
-        </p>
-      </Card>
+
+      {section === 'cobros' ? (
+        <CustomerCobros tenantId={active.tenant.id} customerId={customer.id} />
+      ) : (
+        <Card className="flex flex-col items-center gap-2 px-6 py-12 text-center">
+          <p className="text-base font-medium text-zinc-900">Próximamente</p>
+          <p className="max-w-sm text-sm text-zinc-500">Los documentos de este cliente se mostrarán aquí.</p>
+        </Card>
+      )}
     </div>
+  )
+}
+
+function TabLink({ href, active, children }: { href: string; active: boolean; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? 'page' : undefined}
+      className={`-mb-px border-b-2 px-3 pb-3 text-sm ${active ? 'border-brand font-medium text-zinc-900' : 'border-transparent text-zinc-500 hover:text-zinc-900'}`}
+    >
+      {children}
+    </Link>
   )
 }
 

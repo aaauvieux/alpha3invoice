@@ -2,7 +2,7 @@ import { Suspense } from 'react'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
-import { ArrowDownRight, ArrowUpRight, CircleDollarSign, Clock, FileText, Plus, Receipt, Users } from 'lucide-react'
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, CircleDollarSign, Clock, FileText, Plus, Receipt, Users } from 'lucide-react'
 import { CircuitPattern } from '@/components/brand/circuit-pattern'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -15,6 +15,8 @@ import { RevenueChart } from '@/features/dashboard/components/revenue-chart'
 import { changeRatio } from '@/features/dashboard/math'
 import { getDashboardData, type DashboardData } from '@/features/dashboard/queries'
 import { StatusBadge } from '@/features/documents/components/status-badge'
+import { PaymentBadge } from '@/features/payments/components/payment-badge'
+import { paymentStatusBadge } from '@/features/payments/status'
 import { formatCurrency } from '@/lib/format'
 import { formatDateOnly, todayInMadrid } from '@/lib/dates'
 import { getActiveTenant } from '@/lib/tenant'
@@ -70,7 +72,7 @@ async function Dashboard() {
     <div className="mx-auto max-w-6xl space-y-6">
       <Hero companyName={active.tenant.legal_name} greeting={greetingFor(now)} monthLabel={monthLabel} />
 
-      <section aria-label="Indicadores clave" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <section aria-label="Indicadores clave" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-6">
         <KpiCard
           label="Facturado este mes"
           value={formatCurrency(data.thisMonth.total)}
@@ -83,6 +85,13 @@ async function Dashboard() {
           icon={Clock}
           tone="amber"
           hint="Saldo de facturas emitidas sin cobrar"
+        />
+        <KpiCard
+          label="Vencido"
+          value={formatCurrency(data.overdue)}
+          icon={AlertTriangle}
+          tone="red"
+          hint={data.overdue > 0 ? 'Facturas con vencimiento pasado sin cobrar' : 'Nada vencido'}
         />
         <KpiCard
           label="Facturas emitidas este mes"
@@ -163,7 +172,7 @@ function KpiCard({
   icon: typeof FileText
   trend?: Trend
   hint?: string
-  tone?: 'brand' | 'amber'
+  tone?: 'brand' | 'amber' | 'red'
 }) {
   const TrendIcon = trend?.up === false ? ArrowDownRight : ArrowUpRight
   return (
@@ -174,7 +183,7 @@ function KpiCard({
           aria-hidden
           className={cn(
             'flex size-9 shrink-0 items-center justify-center rounded-lg text-white',
-            tone === 'amber' ? 'bg-amber-400 text-navy' : 'bg-brand-gradient'
+            tone === 'amber' ? 'bg-amber-400 text-navy' : tone === 'red' ? 'bg-red-600' : 'bg-brand-gradient'
           )}
         >
           <Icon className="size-4" />
@@ -291,7 +300,11 @@ function RecentInvoices({ invoices }: { invoices: DashboardData['recent'] }) {
                   </TableCell>
                   <TableCell className="num text-right">{formatCurrency(invoice.total)}</TableCell>
                   <TableCell>
-                    <StatusBadge status={invoice.status} balance={invoice.balance} />
+                    {invoice.status === 'issued' && invoice.paymentStatus ? (
+                      <PaymentBadge info={paymentStatusBadge(invoice.paymentStatus)} />
+                    ) : (
+                      <StatusBadge status={invoice.status} balance={invoice.balance} />
+                    )}
                   </TableCell>
                 </TableRow>
               ))}

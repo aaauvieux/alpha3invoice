@@ -35,7 +35,14 @@ export type SaveResult =
 
 export type ActionResult = { ok: true } | { ok: false; error: string }
 
-export type CustomerHit = { id: string; legal_name: string; nif: string | null; country_code: string }
+export type CustomerHit = {
+  id: string
+  legal_name: string
+  nif: string | null
+  country_code: string
+  // Condiciones de pago propias; null = usar las de la empresa.
+  payment_terms_days?: number | null
+}
 export type ProductHit = {
   id: string
   name: string
@@ -430,7 +437,7 @@ export async function searchCustomers(query: string): Promise<CustomerHit[]> {
   const supabase = await createClient()
   let request = supabase
     .from('customers')
-    .select('id, legal_name, nif, country_code')
+    .select('id, legal_name, nif, country_code, payment_terms_days')
     .eq('tenant_id', tenantId)
     .eq('active', true)
     .order('legal_name', { ascending: true })

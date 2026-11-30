@@ -19,6 +19,7 @@ import { isRectificationCode, RECTIFICATION_OPTIONS, REASON_MAX, SIMPLIFIED_RECT
 const SIMPLIFIED_RECTIFICATION_HELP = 'Rectificativa de factura simplificada.'
 import { computeTotals, sameTotals, type LineInput } from '../totals'
 import { exceedsLimit, FULL_INVOICE_HINT, formatEurosWhole, issueBlockers, ivaIncluidoOf, limitMessage } from '../simplified'
+import { effectiveTerms } from '../../payments/due-date'
 import { CustomerPicker, ProductPicker } from './pickers'
 
 export type EditorLine = {
@@ -84,6 +85,8 @@ type InvoiceEditorProps = {
   defaultVatRate: number
   // Límite de factura simplificada (IVA incluido) de la empresa: 400 o 3000 €.
   simplifiedLimit: number
+  // Condiciones de pago por defecto de la empresa (días).
+  defaultPaymentTermsDays: number
 }
 
 let keySeed = 0
@@ -226,6 +229,18 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
   }, [lines, header.discount_pct, header.irpf_rate, props.kind])
 
   const isDraftSaved = documentId !== null
+  // Pista del vencimiento: si se deja vacío, se calcula al emitir con las condiciones del cliente o de la empresa.
+  const termsDays = effectiveTerms(header.customer?.payment_terms_days ?? null, props.defaultPaymentTermsDays)
+  const termsSource = header.customer?.payment_terms_days != null ? 'condiciones del cliente' : 'condiciones de la empresa'
+  const termsText = termsDays === 0 ? 'al contado' : `a ${termsDays} días`
+  const dueHint =
+    props.kind === 'quote'
+      ? 'Por defecto, 30 días desde hoy. Pasada esta fecha el presupuesto caduca.'
+      : props.kind === 'invoice'
+        ? header.due_date
+          ? `Fecha manual. Si la borras, se calcula ${termsText} de la emisión (${termsSource}).`
+          : `Si lo dejas vacío, se calcula al emitir ${termsText} de la emisión (${termsSource}).`
+        : undefined
   // IVA incluido de la vista previa (sin IRPF). null mientras las líneas estén incompletas.
   const ivaIncluido = preview.totals
     ? ivaIncluidoOf({
@@ -435,7 +450,7 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
             value={header.due_date}
             onChange={(value) => setHeader((h) => ({ ...h, due_date: value }))}
             error={headerError('due_date')}
-            hint={props.kind === 'quote' ? 'Por defecto, 30 días desde hoy. Pasada esta fecha el presupuesto caduca.' : undefined}
+            hint={dueHint}
           />
         ) : null}
         <NumberField

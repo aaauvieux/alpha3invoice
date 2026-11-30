@@ -56,6 +56,7 @@ export type Database = {
           legal_name: string
           nif: string | null
           notes: string | null
+          payment_terms_days: number | null
           phone: string | null
           postal_code: string | null
           province: string | null
@@ -76,6 +77,7 @@ export type Database = {
           legal_name: string
           nif?: string | null
           notes?: string | null
+          payment_terms_days?: number | null
           phone?: string | null
           postal_code?: string | null
           province?: string | null
@@ -96,6 +98,7 @@ export type Database = {
           legal_name?: string
           nif?: string | null
           notes?: string | null
+          payment_terms_days?: number | null
           phone?: string | null
           postal_code?: string | null
           province?: string | null
@@ -695,49 +698,136 @@ export type Database = {
           },
         ]
       }
-      payments: {
+      payment_allocations: {
         Row: {
           amount: number
           created_at: string
-          created_by: string | null
-          customer_id: string | null
-          document_id: string | null
+          document_id: string
           id: string
-          legacy_id: number | null
-          method: string
-          notes: string | null
-          payment_date: string
-          reference: string | null
+          payment_id: string
           tenant_id: string
           updated_at: string
         }
         Insert: {
           amount: number
           created_at?: string
-          created_by?: string | null
-          customer_id?: string | null
-          document_id?: string | null
+          document_id: string
           id?: string
-          legacy_id?: number | null
-          method?: string
-          notes?: string | null
-          payment_date?: string
-          reference?: string | null
+          payment_id: string
           tenant_id: string
           updated_at?: string
         }
         Update: {
           amount?: number
           created_at?: string
+          document_id?: string
+          id?: string
+          payment_id?: string
+          tenant_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_allocations_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "document_balances"
+            referencedColumns: ["document_id"]
+          },
+          {
+            foreignKeyName: "payment_allocations_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_allocations_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "payment_summaries"
+            referencedColumns: ["payment_id"]
+          },
+          {
+            foreignKeyName: "payment_allocations_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_allocations_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payments: {
+        Row: {
+          amount: number
+          cancel_reason: string | null
+          cancelled_at: string | null
+          created_at: string
+          created_by: string | null
+          customer_id: string | null
+          document_id: string | null
+          full_number: string | null
+          id: string
+          legacy_id: number | null
+          method: string
+          notes: string | null
+          number: number | null
+          payment_date: string
+          pdf_path: string | null
+          reference: string | null
+          series_id: string | null
+          status: string
+          tenant_id: string
+          updated_at: string
+        }
+        Insert: {
+          amount: number
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
           created_by?: string | null
           customer_id?: string | null
           document_id?: string | null
+          full_number?: string | null
           id?: string
           legacy_id?: number | null
           method?: string
           notes?: string | null
+          number?: number | null
           payment_date?: string
+          pdf_path?: string | null
           reference?: string | null
+          series_id?: string | null
+          status?: string
+          tenant_id: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string | null
+          document_id?: string | null
+          full_number?: string | null
+          id?: string
+          legacy_id?: number | null
+          method?: string
+          notes?: string | null
+          number?: number | null
+          payment_date?: string
+          pdf_path?: string | null
+          reference?: string | null
+          series_id?: string | null
+          status?: string
           tenant_id?: string
           updated_at?: string
         }
@@ -761,6 +851,13 @@ export type Database = {
             columns: ["document_id"]
             isOneToOne: false
             referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_series_id_fkey"
+            columns: ["series_id"]
+            isOneToOne: false
+            referencedRelation: "document_series"
             referencedColumns: ["id"]
           },
           {
@@ -1328,6 +1425,7 @@ export type Database = {
           created_by: string | null
           currency: string
           default_irpf_rate: number
+          default_payment_terms_days: number
           default_vat_rate: number
           delivery_note_valued: boolean
           document_footer: string | null
@@ -1357,6 +1455,7 @@ export type Database = {
           created_by?: string | null
           currency?: string
           default_irpf_rate?: number
+          default_payment_terms_days?: number
           default_vat_rate?: number
           delivery_note_valued?: boolean
           document_footer?: string | null
@@ -1386,6 +1485,7 @@ export type Database = {
           created_by?: string | null
           currency?: string
           default_irpf_rate?: number
+          default_payment_terms_days?: number
           default_vat_rate?: number
           delivery_note_valued?: boolean
           document_footer?: string | null
@@ -1518,9 +1618,13 @@ export type Database = {
           balance: number | null
           customer_id: string | null
           document_id: string | null
+          due_date: string | null
           full_number: string | null
+          invoice_type: string | null
           issue_date: string | null
+          legacy_table: string | null
           paid: number | null
+          payment_status: string | null
           rectified: number | null
           tenant_id: string | null
           total: number | null
@@ -1592,8 +1696,69 @@ export type Database = {
           },
         ]
       }
+      payment_summaries: {
+        Row: {
+          amount: number | null
+          applied: number | null
+          customer_id: string | null
+          full_number: string | null
+          method: string | null
+          payment_date: string | null
+          payment_id: string | null
+          status: string | null
+          tenant_id: string | null
+          unapplied: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
+      cancel_payment: {
+        Args: { p_payment_id: string; p_reason: string }
+        Returns: {
+          amount: number
+          cancel_reason: string | null
+          cancelled_at: string | null
+          created_at: string
+          created_by: string | null
+          customer_id: string | null
+          document_id: string | null
+          full_number: string | null
+          id: string
+          legacy_id: number | null
+          method: string
+          notes: string | null
+          number: number | null
+          payment_date: string
+          pdf_path: string | null
+          reference: string | null
+          series_id: string | null
+          status: string
+          tenant_id: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "payments"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       create_tenant: {
         Args: { p_entity_type?: string; p_legal_name: string; p_nif: string }
         Returns: string
@@ -1652,6 +1817,46 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "documents"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      register_payment: {
+        Args: {
+          p_allocations?: Json
+          p_amount: number
+          p_customer: string
+          p_method: string
+          p_notes?: string
+          p_payment_date: string
+          p_reference?: string
+          p_tenant: string
+        }
+        Returns: {
+          amount: number
+          cancel_reason: string | null
+          cancelled_at: string | null
+          created_at: string
+          created_by: string | null
+          customer_id: string | null
+          document_id: string | null
+          full_number: string | null
+          id: string
+          legacy_id: number | null
+          method: string
+          notes: string | null
+          number: number | null
+          payment_date: string
+          pdf_path: string | null
+          reference: string | null
+          series_id: string | null
+          status: string
+          tenant_id: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "payments"
           isOneToOne: true
           isSetofReturn: false
         }

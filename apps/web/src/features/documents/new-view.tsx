@@ -66,6 +66,7 @@ export async function NewDocumentView({ kind, invoiceType }: { kind: DocKind; in
           initialSurcharge={false}
           defaultVatRate={billing.defaultVatRate}
           simplifiedLimit={billing.simplifiedLimit}
+          defaultPaymentTermsDays={billing.defaultPaymentTermsDays}
         />
       </div>
     </div>

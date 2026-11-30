@@ -1,9 +1,11 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useState } from 'react'
 import { Alert } from '@/components/ui/alert'
 import { SubmitButton } from '@/components/ui/submit-button'
-import { saveDefaultVatRate, saveDeliveryValued, saveSimplifiedLimit, setCreditNoteUsesInvoice } from '../actions'
+import { saveDefaultPaymentTerms, saveDefaultVatRate, saveDeliveryValued, saveSimplifiedLimit, setCreditNoteUsesInvoice } from '../actions'
+import { TERMS_CUSTOM } from '@/features/customers/schema'
+import { MAX_PAYMENT_TERMS, PAYMENT_TERMS_OPTIONS } from '@/features/payments/due-date'
 import { inputClass } from '@/components/ui/field'
 import { SIMPLIFIED_LIMITS, LIMIT_ACTIVITY, LIMIT_GENERAL } from '@/features/documents/simplified'
 
@@ -136,6 +138,65 @@ export function DeliveryValuedForm({ current, canEdit }: { current: boolean; can
         <>
           <div className="sm:w-56">
             <SubmitButton pendingLabel="Guardando…">Guardar</SubmitButton>
+          </div>
+          {state?.error ? <Alert tone="error">{state.error}</Alert> : null}
+          {state?.success ? <Alert tone="success">{state.success}</Alert> : null}
+        </>
+      ) : null}
+    </form>
+  )
+}
+
+// Condiciones de pago por defecto: se usan en el vencimiento de las facturas de clientes sin condiciones propias.
+export function DefaultPaymentTermsForm({ current, canEdit }: { current: number; canEdit: boolean }) {
+  const [state, formAction] = useActionState(saveDefaultPaymentTerms, null)
+  const fixed = (PAYMENT_TERMS_OPTIONS as readonly number[]).includes(current)
+  const [choice, setChoice] = useState(fixed ? String(current) : TERMS_CUSTOM)
+  return (
+    <form action={formAction} className="space-y-4">
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="default_payment_terms" className="block text-sm font-medium text-zinc-800 dark:text-zinc-100">
+          Condiciones de pago por defecto
+        </label>
+        <select
+          id="default_payment_terms"
+          name="default_payment_terms"
+          value={choice}
+          onChange={(event) => setChoice(event.target.value)}
+          disabled={!canEdit}
+          className={inputClass + ' sm:max-w-md'}
+        >
+          {PAYMENT_TERMS_OPTIONS.map((days) => (
+            <option key={days} value={String(days)}>
+              {days === 0 ? 'Contado' : `${days} días`}
+            </option>
+          ))}
+          <option value={TERMS_CUSTOM}>Personalizado</option>
+        </select>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">
+          Vencimiento de las facturas de clientes que no tienen condiciones propias. Se calcula desde la fecha de emisión.
+        </p>
+      </div>
+      {choice === TERMS_CUSTOM ? (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="default_payment_terms_custom" className="block text-sm font-medium text-zinc-800 dark:text-zinc-100">
+            Días hasta el vencimiento
+          </label>
+          <input
+            id="default_payment_terms_custom"
+            name="default_payment_terms_custom"
+            inputMode="numeric"
+            defaultValue={fixed ? '' : String(current)}
+            disabled={!canEdit}
+            className={inputClass + ' sm:max-w-md'}
+          />
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">Entre 0 y {MAX_PAYMENT_TERMS} días.</p>
+        </div>
+      ) : null}
+      {canEdit ? (
+        <>
+          <div className="sm:w-56">
+            <SubmitButton pendingLabel="Guardando…">Guardar condiciones</SubmitButton>
           </div>
           {state?.error ? <Alert tone="error">{state.error}</Alert> : null}
           {state?.success ? <Alert tone="success">{state.success}</Alert> : null}

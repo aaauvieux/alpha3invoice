@@ -15,7 +15,7 @@ async function loadCustomer(tenantId: string, customerId: string | null): Promis
   const supabase = await createClient()
   const { data } = await supabase
     .from('customers')
-    .select('id, legal_name, nif, country_code')
+    .select('id, legal_name, nif, country_code, payment_terms_days')
     .eq('id', customerId)
     .eq('tenant_id', tenantId)
     .maybeSingle()

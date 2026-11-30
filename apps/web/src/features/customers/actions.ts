@@ -25,6 +25,8 @@ const FORM_FIELDS = [
   'email',
   'phone',
   'iban',
+  'payment_terms',
+  'payment_terms_custom',
   'notes',
 ] as const
 
@@ -74,6 +76,7 @@ function toDbRow(input: CustomerInput) {
     email: input.email,
     phone: input.phone,
     iban: input.iban,
+    payment_terms_days: input.payment_terms_days,
     notes: input.notes,
   }
 }

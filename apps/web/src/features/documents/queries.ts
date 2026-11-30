@@ -16,6 +16,8 @@ export type InvoiceFilters = {
   page: number
   // Vista del listado de facturas: facturas (por defecto), rectificativas o todas.
   vista?: string
+  // Estado de cobro: pending | partial | paid | overdue (vacío = todos).
+  cobro?: string
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -105,6 +107,7 @@ export async function listDocuments(
   if (filters.estado === 'borradores') query = query.eq('status', 'draft')
   if (filters.estado === 'emitidas') query = query.neq('status', 'draft')
   query = applyCommonFilters(query, filters)
+  if (filters.cobro) query = query.in('id', await cobroIds(tenantId, filters.cobro))
 
   const { data, count, error } = await query
     .order('issue_date', { ascending: false, nullsFirst: true })
@@ -114,9 +117,9 @@ export async function listDocuments(
 
   const items = (data ?? []) as InvoiceListItem[]
   const ids = items.map((item) => item.id)
-  const [balances, conversions] = await Promise.all([getBalances(ids), getConversions(ids)])
+  const [balances, conversions, paymentStatuses] = await Promise.all([getBalances(ids), getConversions(ids), paymentStatusesOf(ids)])
 
-  return { items, total: count ?? 0, balances, conversions }
+  return { items, total: count ?? 0, balances, conversions, paymentStatuses }
 }
 
 // Compatibilidad: listado de facturas (doc_type invoice) con el filtro de estado de facturas.
@@ -183,6 +186,7 @@ export async function sumInvoices(tenantId: string, filters: InvoiceFilters, doc
   if (filters.estado === 'borradores') query = query.eq('status', 'draft')
   if (filters.estado === 'emitidas') query = query.neq('status', 'draft')
   query = applyCommonFilters(query, filters)
+  if (filters.cobro) query = query.in('id', await cobroIds(tenantId, filters.cobro))
   const { data, error } = await query
   if (error) throw new Error(`No se pudieron sumar las facturas: ${error.message}`)
   return (data ?? []).reduce(
@@ -236,7 +240,7 @@ export async function getDocumentBalance(documentId: string) {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('document_balances')
-    .select('total, paid, rectified, balance')
+    .select('total, paid, rectified, balance, payment_status, due_date')
     .eq('document_id', documentId)
     .maybeSingle()
   if (error) throw new Error(`No se pudo cargar el saldo: ${error.message}`)
@@ -246,6 +250,8 @@ export async function getDocumentBalance(documentId: string) {
     paid: Number(data.paid ?? 0),
     rectified: Number(data.rectified ?? 0),
     balance: Number(data.balance ?? 0),
+    paymentStatus: data.payment_status,
+    dueDate: data.due_date,
   }
 }
 
@@ -358,7 +364,7 @@ export async function getTenantBilling(tenantId: string) {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('tenants')
-    .select('default_irpf_rate, default_vat_rate, entity_type, simplified_invoice_limit')
+    .select('default_irpf_rate, default_vat_rate, entity_type, simplified_invoice_limit, default_payment_terms_days')
     .eq('id', tenantId)
     .single()
   if (error) throw new Error(`No se pudo cargar la configuración de facturación: ${error.message}`)
@@ -366,6 +372,7 @@ export async function getTenantBilling(tenantId: string) {
     defaultIrpfRate: Number(data.default_irpf_rate),
     defaultVatRate: Number(data.default_vat_rate),
     simplifiedLimit: Number(data.simplified_invoice_limit),
+    defaultPaymentTermsDays: Number(data.default_payment_terms_days),
     entityType: data.entity_type,
   }
 }
@@ -397,4 +404,25 @@ export async function getPendingCollection(tenantId: string): Promise<number> {
     .gt('balance', 0)
   if (error) throw new Error(`No se pudo calcular lo pendiente de cobro: ${error.message}`)
   return (data ?? []).reduce((sum, row) => sum + Number(row.balance ?? 0), 0)
+}
+
+// Estado de cobro de cada documento (vista document_balances). Vacío para borradores.
+export async function paymentStatusesOf(documentIds: string[]): Promise<Record<string, string>> {
+  if (documentIds.length === 0) return {}
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('document_balances')
+    .select('document_id, payment_status')
+    .in('document_id', documentIds)
+  if (error) throw new Error(`No se pudo cargar el estado de cobro: ${error.message}`)
+  return Object.fromEntries((data ?? []).map((row) => [row.document_id ?? '', row.payment_status ?? 'pending']))
+}
+
+// IDs de documentos con un estado de cobro concreto (filtro del listado y de la suma).
+async function cobroIds(tenantId: string, status: string): Promise<string[]> {
+  const supabase = await createClient()
+  const { data, error } = await supabase.from('document_balances').select('document_id').eq('tenant_id', tenantId).eq('payment_status', status)
+  if (error) throw new Error(`No se pudo filtrar por estado de cobro: ${error.message}`)
+  const ids = (data ?? []).map((row) => row.document_id ?? '').filter((id) => id !== '')
+  return ids.length > 0 ? ids : [NO_ID]
 }

@@ -8,6 +8,7 @@ import { getActiveTenant } from '@/lib/tenant'
 import { InvoiceEditor } from './components/invoice-editor'
 import { DocumentReadonly, type LinkedDoc, type ReadonlyDocument } from './components/invoice-readonly'
 import { loadDraftEditor, loadRectifiedInfo } from './editor-data'
+import { getInvoicePayments } from '../payments/queries'
 import { KIND_LABEL, KIND_PLURAL, documentHref, isDocKind, type DocKind } from './kinds'
 import {
   getConversions,
@@ -84,6 +85,7 @@ export async function DocumentDetailView({ id, allowed }: { id: string; allowed:
             initialSurcharge={editor.initialSurcharge}
             defaultVatRate={billing.defaultVatRate}
             simplifiedLimit={billing.simplifiedLimit}
+            defaultPaymentTermsDays={billing.defaultPaymentTermsDays}
           />
         </div>
       </div>
@@ -92,7 +94,7 @@ export async function DocumentDetailView({ id, allowed }: { id: string; allowed:
 
   // Emitido o histórico: sólo lectura, con vínculos y saldo según el tipo.
   const supabase = await createClient()
-  const [lines, breakdown, balance, conversions, rectifications, rectifiedRow, tenantRow] = await Promise.all([
+  const [lines, breakdown, balance, conversions, rectifications, rectifiedRow, tenantRow, payments] = await Promise.all([
     getInvoiceLines(doc.id),
     getInvoiceBreakdown(doc.id),
     kind === 'invoice' || kind === 'credit_note' ? getDocumentBalance(doc.id) : Promise.resolve(null),
@@ -100,6 +102,7 @@ export async function DocumentDetailView({ id, allowed }: { id: string; allowed:
     kind === 'invoice' ? getRectifications(tenantId, doc.id) : Promise.resolve([]),
     doc.rectified_document_id ? getDocumentAny(tenantId, doc.rectified_document_id) : Promise.resolve(null),
     supabase.from('tenants').select('delivery_note_valued').eq('id', tenantId).single(),
+    kind === 'invoice' || kind === 'credit_note' ? getInvoicePayments(tenantId, doc.id) : Promise.resolve([]),
   ])
 
   const rectifiedOf: LinkedDoc | null = rectifiedRow
@@ -176,6 +179,7 @@ export async function DocumentDetailView({ id, allowed }: { id: string; allowed:
         status: item.status,
       }))}
       conversion={conversion}
+      payments={payments}
       valued={kind === 'delivery_note' ? tenantRow.data?.delivery_note_valued !== false : true}
     />
   )

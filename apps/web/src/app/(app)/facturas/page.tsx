@@ -9,6 +9,8 @@ import { Card } from '@/components/ui/card'
 import { customerLabel } from '@/features/documents/simplified'
 import { documentHref } from '@/features/documents/kinds'
 import { PageHeader } from '@/components/page-header'
+import { PaymentBadge } from '@/features/payments/components/payment-badge'
+import { paymentStatusBadge } from '@/features/payments/status'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Pagination } from '@/components/pagination'
 import { SearchInput } from '@/components/search-input'
@@ -42,6 +44,7 @@ type SearchParams = Promise<{
   cliente?: string
   page?: string
   vista?: string
+  cobro?: string
 }>
 
 export default function FacturasPage({ searchParams }: { searchParams: SearchParams }) {
@@ -58,6 +61,9 @@ const ESTADO_LABELS: Record<EstadoFactura, string> = {
   todas: 'Todas',
 }
 
+// Estados de cobro del filtro (vacío = todos).
+const COBROS = ['pending', 'partial', 'paid', 'overdue'] as const
+
 // Vistas del listado: facturas (por defecto), rectificativas o ambas.
 const VISTAS = [
   { value: 'facturas', label: 'Facturas', docTypes: ['invoice'] },
@@ -73,6 +79,7 @@ function vistaOf(raw: string | undefined): (typeof VISTAS)[number] {
 function listHref(current: InvoiceFilters, overrides: { page?: number; estado?: EstadoFactura } = {}) {
   const params = new URLSearchParams()
   if (current.vista && current.vista !== 'facturas') params.set('vista', current.vista)
+  if (current.cobro) params.set('cobro', current.cobro)
   if (current.q) params.set('q', current.q)
   const estado = overrides.estado ?? current.estado
   if (estado !== 'todas') params.set('estado', estado)
@@ -105,9 +112,10 @@ async function FacturasList({ searchParams }: { searchParams: SearchParams }) {
     cliente: parseUuidParam(raw.cliente),
     page: parsePage(raw.page),
     vista: vista.value,
+    cobro: (COBROS as readonly string[]).includes(raw.cobro ?? '') ? (raw.cobro ?? '') : '',
   }
 
-  const [{ items, total, balances }, sums, customers] = await Promise.all([
+  const [{ items, total, balances, paymentStatuses }, sums, customers] = await Promise.all([
     listDocuments(tenantId, { docTypes: vista.docTypes, filters }),
     sumInvoices(tenantId, filters, vista.docTypes),
     listCustomerOptions(tenantId),
@@ -185,6 +193,7 @@ async function FacturasList({ searchParams }: { searchParams: SearchParams }) {
         {/* Filtros de fecha y cliente: formulario GET, sin JavaScript. */}
         <form method="get" action="/facturas" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[auto_auto_1fr_auto]">
           {filters.q ? <input type="hidden" name="q" value={filters.q} /> : null}
+          {filters.vista !== 'facturas' ? <input type="hidden" name="vista" value={filters.vista} /> : null}
           {filters.estado !== 'todas' ? <input type="hidden" name="estado" value={filters.estado} /> : null}
           <label className="flex items-center gap-2 text-sm text-zinc-600">
             Desde
@@ -201,6 +210,13 @@ async function FacturasList({ searchParams }: { searchParams: SearchParams }) {
                 {customer.legal_name}
               </option>
             ))}
+          </select>
+          <select name="cobro" defaultValue={filters.cobro} aria-label="Filtrar por estado de cobro" className="min-w-0 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900">
+            <option value="">Todos los cobros</option>
+            <option value="pending">Pendientes</option>
+            <option value="partial">Parciales</option>
+            <option value="paid">Cobradas</option>
+            <option value="overdue">Vencidas</option>
           </select>
           <button type="submit" className="rounded-lg border border-zinc-300 bg-white px-3.5 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50">
             Aplicar
@@ -270,7 +286,7 @@ async function FacturasList({ searchParams }: { searchParams: SearchParams }) {
                         {invoice.status === 'draft' || pending === undefined ? '—' : formatCurrency(pending)}
                       </TableCell>
                       <TableCell>
-                        <StatusBadge status={invoice.status} balance={pending} />
+                        {invoice.status === 'draft' ? <StatusBadge status={invoice.status} /> : <PaymentBadge info={paymentStatusBadge(paymentStatuses[invoice.id])} />}
                       </TableCell>
                     </TableRow>
                   )

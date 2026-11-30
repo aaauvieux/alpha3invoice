@@ -1,6 +1,7 @@
 import 'server-only'
 import { createClient } from '@/lib/supabase/server'
-import { getBalances, getConversions, getPendingCollection } from '@/features/documents/queries'
+import { getBalances, getConversions, getPendingCollection, paymentStatusesOf } from '@/features/documents/queries'
+import { getOverdueCollection } from '@/features/payments/queries'
 import { shiftMonth } from './math'
 
 // Datos del dashboard. Todas las fechas son solo día (YYYY-MM-DD) y se agregan como texto:
@@ -17,6 +18,8 @@ export type RecentInvoice = {
   status: string
   issueDate: string | null
   balance: number | null
+  // Estado de cobro (sólo facturas emitidas).
+  paymentStatus: string | null
 }
 export type TopCustomer = { name: string; total: number; count: number }
 
@@ -24,6 +27,8 @@ export type DashboardData = {
   thisMonth: { total: number; count: number }
   previousMonth: { total: number; count: number }
   pending: number
+  // Saldo de facturas con vencimiento pasado sin cobrar.
+  overdue: number
   series: MonthPoint[]
   recent: RecentInvoice[]
   topCustomers: TopCustomer[]
@@ -43,7 +48,7 @@ export async function getDashboardData(tenantId: string, todayYmd: string): Prom
   const seriesFrom = `${shiftMonth(todayYmd, -11)}-01`
   const yearFrom = `${yearKey}-01-01`
 
-  const [issued, recent, pending] = await Promise.all([
+  const [issued, recent, pending, overdue] = await Promise.all([
     supabase
       .from('documents')
       .select('issue_date, total, customer_name')
@@ -60,6 +65,7 @@ export async function getDashboardData(tenantId: string, todayYmd: string): Prom
       .order('created_at', { ascending: false })
       .limit(5),
     getPendingCollection(tenantId),
+    getOverdueCollection(tenantId),
   ])
   if (issued.error) throw new Error(`No se pudo calcular el resumen: ${issued.error.message}`)
   if (recent.error) throw new Error(`No se pudieron cargar las facturas recientes: ${recent.error.message}`)
@@ -116,12 +122,14 @@ export async function getDashboardData(tenantId: string, todayYmd: string): Prom
   )
 
   const recentRows = recent.data ?? []
-  const balances = await getBalances(recentRows.map((row) => row.id))
+  const recentIds = recentRows.map((row) => row.id)
+  const [balances, paymentStatuses] = await Promise.all([getBalances(recentIds), paymentStatusesOf(recentIds)])
 
   return {
     thisMonth: byMonth.get(thisMonthKey) ?? { total: 0, count: 0 },
     previousMonth: byMonth.get(previousMonthKey) ?? { total: 0, count: 0 },
     pending,
+    overdue,
     series: [...byMonth.entries()].map(([month, value]) => ({ month, total: value.total })),
     recent: recentRows.map((row) => ({
       id: row.id,
@@ -132,6 +140,7 @@ export async function getDashboardData(tenantId: string, todayYmd: string): Prom
       status: row.status,
       issueDate: row.issue_date,
       balance: row.status === 'issued' ? (balances[row.id] ?? null) : null,
+      paymentStatus: row.status === 'issued' ? (paymentStatuses[row.id] ?? null) : null,
     })),
     topCustomers,
     yearTotal,

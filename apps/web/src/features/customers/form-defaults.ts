@@ -1,4 +1,6 @@
 import { formatIban } from '../../lib/validators/iban'
+import { PAYMENT_TERMS_OPTIONS } from '../payments/due-date'
+import { TERMS_CUSTOM } from './schema'
 
 // Fila de app.customers -> valores de texto del formulario.
 export type CustomerRowLike = {
@@ -13,12 +15,21 @@ export type CustomerRowLike = {
   email: string | null
   phone: string | null
   iban: string | null
+  payment_terms_days?: number | null
   notes: string | null
+}
+
+// Plazo del cliente -> elección del desplegable ('' = empresa, opción fija o 'custom').
+export function termsDefaults(days: number | null | undefined): { payment_terms: string; payment_terms_custom: string } {
+  if (days === null || days === undefined) return { payment_terms: '', payment_terms_custom: '' }
+  const fixed = (PAYMENT_TERMS_OPTIONS as readonly number[]).includes(days)
+  return { payment_terms: fixed ? String(days) : TERMS_CUSTOM, payment_terms_custom: fixed ? '' : String(days) }
 }
 
 export function toFormDefaults(row: CustomerRowLike): Record<string, string> {
   const isSpain = row.country_code === 'ES'
   return {
+    ...termsDefaults(row.payment_terms_days),
     legal_name: row.legal_name,
     country_code: isSpain ? 'ES' : 'XX',
     country: isSpain ? '' : row.country,
