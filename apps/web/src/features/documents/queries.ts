@@ -50,6 +50,7 @@ export type InvoiceListItem = {
   full_number: string | null
   issue_date: string | null
   customer_name: string | null
+  invoice_type: string | null
   customer: { legal_name: string } | null
   tax_base: number
   vat_total: number
@@ -58,7 +59,7 @@ export type InvoiceListItem = {
 }
 
 const LIST_COLUMNS =
-  'id, status, full_number, issue_date, customer_name, tax_base, vat_total, total, legacy_table, customer:customers(legal_name)'
+  'id, status, full_number, issue_date, customer_name, invoice_type, tax_base, vat_total, total, legacy_table, customer:customers(legal_name)'
 
 // Aplica los mismos filtros a cualquier consulta de documentos.
 function applyFilters<Q extends { eq: (c: string, v: string) => Q; neq: (c: string, v: string) => Q; gte: (c: string, v: string) => Q; lte: (c: string, v: string) => Q; or: (f: string) => Q }>(
@@ -202,13 +203,14 @@ export async function getTenantBilling(tenantId: string) {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('tenants')
-    .select('default_irpf_rate, default_vat_rate, entity_type')
+    .select('default_irpf_rate, default_vat_rate, entity_type, simplified_invoice_limit')
     .eq('id', tenantId)
     .single()
   if (error) throw new Error(`No se pudo cargar la configuración de facturación: ${error.message}`)
   return {
     defaultIrpfRate: Number(data.default_irpf_rate),
     defaultVatRate: Number(data.default_vat_rate),
+    simplifiedLimit: Number(data.simplified_invoice_limit),
     entityType: data.entity_type,
   }
 }

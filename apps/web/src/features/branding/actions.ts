@@ -10,6 +10,7 @@ import { listTaxRates } from '../documents/queries'
 import { processBackground, processLogo, type ProcessedImage } from './image-processing'
 import { MAX_UPLOAD_BYTES, validateUpload } from './image-validation'
 import { docTypeSchema, fieldErrorsOf, parseVatRate, templateSettingsSchema } from './schema'
+import { isSimplifiedLimit } from '../documents/simplified'
 import type { DocType } from './template'
 
 export type BrandingState = {
@@ -358,4 +359,27 @@ export async function saveDefaultVatRate(_prev: BrandingState, formData: FormDat
 
   revalidateBranding()
   return { success: 'IVA por defecto guardado.' }
+}
+
+// Límite de factura simplificada (F2) con IVA incluido: 400 € general o 3.000 € para las actividades
+// del art. 4.1.b RD 1619/2012. Sólo propietario y administrador.
+export async function saveSimplifiedLimit(_prev: BrandingState, formData: FormData): Promise<BrandingState> {
+  const value = Number(String(formData.get('simplified_invoice_limit') ?? ''))
+  if (!isSimplifiedLimit(value)) return { error: 'Límite no válido. Elige 400 € o 3.000 €.' }
+
+  const access = await requireManager()
+  if ('error' in access) return { error: access.error }
+
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from('tenants')
+    .update({ simplified_invoice_limit: value })
+    .eq('id', access.tenantId)
+  if (error) {
+    console.error('saveSimplifiedLimit', error.code)
+    return { error: 'No se pudo guardar el límite. Inténtalo de nuevo.' }
+  }
+
+  revalidateBranding()
+  return { success: `Límite de factura simplificada: ${value} € (IVA incluido).` }
 }

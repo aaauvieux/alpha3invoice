@@ -3,8 +3,10 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { Plus, Receipt } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { customerLabel } from '@/features/documents/simplified'
 import { PageHeader } from '@/components/page-header'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Pagination } from '@/components/pagination'
@@ -102,12 +104,17 @@ async function FacturasList({ searchParams }: { searchParams: SearchParams }) {
         title="Facturas"
         description={`${sums.count === 1 ? '1 factura' : `${sums.count} facturas`} en el listado`}
         actions={
-          <Button asChild>
-            <Link href="/facturas/nueva">
-              <Plus data-icon="inline-start" aria-hidden />
-              Nueva factura
-            </Link>
-          </Button>
+          <>
+            <Button variant="outline" asChild>
+              <Link href="/facturas/nueva?tipo=F2">Nueva factura simplificada</Link>
+            </Button>
+            <Button asChild>
+              <Link href="/facturas/nueva">
+                <Plus data-icon="inline-start" aria-hidden />
+                Nueva factura
+              </Link>
+            </Button>
+          </>
         }
       />
 
@@ -197,7 +204,7 @@ async function FacturasList({ searchParams }: { searchParams: SearchParams }) {
               <TableBody>
                 {items.map((invoice) => {
                   const pending = balances[invoice.id]
-                  const customer = invoice.customer_name ?? invoice.customer?.legal_name ?? '—'
+                  const customerName = invoice.customer_name ?? invoice.customer?.legal_name ?? null
                   return (
                     <TableRow key={invoice.id} className="relative">
                       <TableCell className="num font-medium text-foreground">
@@ -205,9 +212,16 @@ async function FacturasList({ searchParams }: { searchParams: SearchParams }) {
                           {invoice.full_number ?? 'Borrador'}
                         </Link>
                         {invoice.legacy_table ? <span className="ml-2 align-middle"><LegacyBadge /></span> : null}
+                        {invoice.invoice_type === 'F2' ? (
+                          <Badge variant="outline" className="ml-2 align-middle font-medium">
+                            Simplificada
+                          </Badge>
+                        ) : null}
                       </TableCell>
                       <TableCell className="num text-muted-foreground">{invoice.issue_date ? formatDateOnly(invoice.issue_date) : '—'}</TableCell>
-                      <TableCell className="max-w-56 truncate">{customer}</TableCell>
+                      <TableCell className={customerName ? 'max-w-56 truncate' : 'max-w-56 truncate italic text-muted-foreground'}>
+                        {customerLabel(customerName)}
+                      </TableCell>
                       <TableCell className="num text-right">{formatCurrency(Number(invoice.tax_base))}</TableCell>
                       <TableCell className="num text-right">{formatCurrency(Number(invoice.vat_total))}</TableCell>
                       <TableCell className="num text-right font-medium">{formatCurrency(Number(invoice.total))}</TableCell>

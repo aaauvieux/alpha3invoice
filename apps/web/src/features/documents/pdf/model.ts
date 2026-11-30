@@ -100,6 +100,8 @@ export type InvoicePdfModel = {
     surchargeTotal: string | null
     irpf: { rate: string; amount: string } | null
     total: string
+    // "IVA incluido" junto al total en factura simplificada (F2); null en F1.
+    vatIncludedNote: string | null
   }
   notes: string | null
   footer: string | null
@@ -234,6 +236,7 @@ export function buildInvoicePdfModel(
       surchargeTotal: surchargeTotal > 0 ? money(surchargeTotal) : null,
       irpf: hasIrpf ? { rate: percent(Number(document.irpf_rate)), amount: money(Number(document.irpf_amount)) } : null,
       total: money(Number(document.total)),
+      vatIncludedNote: isSimplified ? 'IVA incluido' : null,
     },
     notes: nonEmpty(document.notes),
     footer: options.template ? options.template.footerText : nonEmpty(tenant.document_footer),

@@ -4,7 +4,9 @@ import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { ArrowDownRight, ArrowUpRight, CircleDollarSign, Clock, FileText, Plus, Receipt, Users } from 'lucide-react'
 import { CircuitPattern } from '@/components/brand/circuit-pattern'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { customerLabel } from '@/features/documents/simplified'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -268,8 +270,15 @@ function RecentInvoices({ invoices }: { invoices: DashboardData['recent'] }) {
                     <Link href={`/facturas/${invoice.id}`} className="font-medium text-brand underline-offset-4 hover:underline">
                       {invoice.number}
                     </Link>
+                    {invoice.simplified ? (
+                      <Badge variant="outline" className="ml-2 align-middle font-medium">
+                        Simplificada
+                      </Badge>
+                    ) : null}
                   </TableCell>
-                  <TableCell className="max-w-48 truncate">{invoice.customer || '—'}</TableCell>
+                  <TableCell className={invoice.customer ? 'max-w-48 truncate' : 'max-w-48 truncate italic text-muted-foreground'}>
+                    {customerLabel(invoice.customer)}
+                  </TableCell>
                   <TableCell className="num text-muted-foreground">
                     {invoice.issueDate ? formatDateOnly(invoice.issueDate, 'short') : '—'}
                   </TableCell>

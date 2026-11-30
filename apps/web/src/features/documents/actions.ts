@@ -9,6 +9,7 @@ import { issueSchema, parseDraft, type IssuePathErrors, type ParsedDraft } from 
 import { getInvoiceBreakdown } from './queries'
 import { matchKnownDbMessage } from './db-messages'
 import { ensureStoredInvoicePdf } from './pdf/service'
+import { issueBlockers, ivaIncluidoOf } from './simplified'
 
 export type DbTotals = {
   taxBase: number
@@ -49,6 +50,8 @@ const GENERIC_SAVE_ERROR = 'No se pudo guardar el borrador. Inténtalo de nuevo.
 function friendlyDbError(message: string | undefined, fallback: string): string {
   const known = matchKnownDbMessage(message)
   if (known) return known
+  // Mensaje de límite de factura simplificada: texto de la BD (importe variable), se muestra tal cual.
+  if (message?.includes('La factura simplificada no puede superar')) return message.trim()
 
   const text = (message ?? '').toLowerCase()
   if (text.includes('only draft') || text.includes('draft') || text.includes('issued')) {
@@ -250,7 +253,7 @@ export async function issueInvoice(input: unknown): Promise<ActionResult> {
   const supabase = await createClient()
   const { data: current } = await supabase
     .from('documents')
-    .select('id, status, legacy_table')
+    .select('id, status, legacy_table, invoice_type, customer_id')
     .eq('id', parsed.data.id)
     .eq('tenant_id', tenantId)
     .eq('doc_type', 'invoice')
@@ -259,6 +262,20 @@ export async function issueInvoice(input: unknown): Promise<ActionResult> {
   if (current.status !== 'draft' || current.legacy_table) {
     return { ok: false, error: 'Esta factura ya está emitida.' }
   }
+
+  // Comprobaciones previas (la BD vuelve a validar): cliente en F1 y límite de F2 con IVA incluido.
+  const [totals, tenant] = await Promise.all([
+    readBackTotals(parsed.data.id),
+    supabase.from('tenants').select('simplified_invoice_limit').eq('id', tenantId).single(),
+  ])
+  const blocks = issueBlockers({
+    invoiceType: current.invoice_type === 'F2' ? 'F2' : 'F1',
+    customerId: current.customer_id,
+    ivaIncluido: totals ? ivaIncluidoOf(totals) : null,
+    limit: Number(tenant.data?.simplified_invoice_limit ?? 400),
+  })
+  const [firstBlock] = blocks
+  if (firstBlock) return { ok: false, error: firstBlock.message }
 
   const { error } = await supabase.rpc('issue_document', {
     p_document_id: parsed.data.id,

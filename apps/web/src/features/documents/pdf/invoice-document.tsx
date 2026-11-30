@@ -153,7 +153,12 @@ export function InvoiceDocument({
         ) : null}
         <View style={[styles.grandRow, { borderTopColor: model.brandColor }]}>
           <Text style={[styles.grandText, brandText]}>TOTAL FACTURA</Text>
-          <Text style={[styles.grandText, brandText]}>{model.totals.total}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+            {model.totals.vatIncludedNote ? (
+              <Text style={{ fontSize: 8, color: GREY, marginRight: 6 }}>{model.totals.vatIncludedNote}</Text>
+            ) : null}
+            <Text style={[styles.grandText, brandText]}>{model.totals.total}</Text>
+          </View>
         </View>
       </View>
 

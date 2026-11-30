@@ -9,18 +9,20 @@ import { getActiveTenant } from '@/lib/tenant'
 
 export const metadata = { title: 'Nueva factura · Alpha3Invoice' }
 
-export default function NuevaFacturaPage() {
+// ?tipo=F2 abre la editora con factura simplificada preseleccionada (botón "Nueva factura simplificada").
+export default function NuevaFacturaPage({ searchParams }: { searchParams: Promise<{ tipo?: string }> }) {
   return (
     <Suspense fallback={null}>
-      <NuevaFactura />
+      <NuevaFactura searchParams={searchParams} />
     </Suspense>
   )
 }
 
-async function NuevaFactura() {
+async function NuevaFactura({ searchParams }: { searchParams: Promise<{ tipo?: string }> }) {
   await connection()
   const active = await getActiveTenant()
   if (!active) redirect('/')
+  const { tipo } = await searchParams
 
   const [billing, vatRates, surchargeRates] = await Promise.all([
     getTenantBilling(active.tenant.id),
@@ -32,7 +34,7 @@ async function NuevaFactura() {
   const irpf = billing.entityType === 'profesional' ? billing.defaultIrpfRate : 0
   const header: EditorHeader = {
     customer: null,
-    invoice_type: 'F1',
+    invoice_type: tipo === 'F2' ? 'F2' : 'F1',
     operation_date: '',
     due_date: '',
     discount_pct: '0',
@@ -60,6 +62,7 @@ async function NuevaFactura() {
           serverTotals={null}
           initialSurcharge={false}
           defaultVatRate={billing.defaultVatRate}
+          simplifiedLimit={billing.simplifiedLimit}
         />
       </div>
     </div>

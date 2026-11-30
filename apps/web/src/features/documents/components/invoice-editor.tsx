@@ -15,6 +15,7 @@ import { parseDecimal } from '@/lib/parse-decimal'
 import { deleteDraft, duplicateInvoice, issueInvoice, saveDraft, type CustomerHit, type DbTotals, type ProductHit } from '../actions'
 import { MAX_LINES, type InvoiceType } from '../schema'
 import { computeTotals, sameTotals, type LineInput } from '../totals'
+import { exceedsLimit, FULL_INVOICE_HINT, formatEurosWhole, issueBlockers, ivaIncluidoOf, limitMessage } from '../simplified'
 import { CustomerPicker, ProductPicker } from './pickers'
 
 export type EditorLine = {
@@ -56,6 +57,8 @@ type InvoiceEditorProps = {
   initialSurcharge: boolean
   // IVA por defecto del tenant: se usa en las líneas nuevas si existe entre los tipos activos.
   defaultVatRate: number
+  // Límite de factura simplificada (IVA incluido) de la empresa: 400 o 3000 €.
+  simplifiedLimit: number
 }
 
 let keySeed = 0
@@ -155,6 +158,22 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
   }, [lines, header.discount_pct, header.irpf_rate])
 
   const isDraftSaved = documentId !== null
+  // IVA incluido de la vista previa (sin IRPF). null mientras las líneas estén incompletas.
+  const ivaIncluido = preview.totals
+    ? ivaIncluidoOf({
+        taxBase: preview.totals.taxBase,
+        vatTotal: preview.totals.vatTotal,
+        surchargeTotal: preview.totals.surchargeTotal,
+      })
+    : null
+  const blockers = issueBlockers({
+    invoiceType: header.invoice_type,
+    customerId: header.customer?.id ?? null,
+    ivaIncluido,
+    limit: props.simplifiedLimit,
+  })
+  const simplifiedOverLimit =
+    header.invoice_type === 'F2' && ivaIncluido !== null && exceedsLimit(ivaIncluido, props.simplifiedLimit)
   const mismatch =
     serverTotals !== null && preview.totals !== null && !sameTotals(serverTotals.totals, preview.totals)
 
@@ -265,34 +284,41 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
     <div className="space-y-8">
       {message ? <Alert tone={message.tone === 'success' ? 'success' : message.tone === 'error' ? 'error' : 'info'}>{message.text}</Alert> : null}
 
+      <TypeSelector
+        value={header.invoice_type}
+        onChange={(value) => setHeader((h) => ({ ...h, invoice_type: value }))}
+        error={headerError('invoice_type')}
+      />
+
+      {simplifiedOverLimit ? (
+        <div role="alert" className="flex flex-col gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-100">
+          <p>{limitMessage(props.simplifiedLimit)}</p>
+          <Button variant="outline" size="sm" onClick={() => setHeader((h) => ({ ...h, invoice_type: 'F1' }))}>
+            Convertir en factura completa
+          </Button>
+        </div>
+      ) : null}
+
       <Section title="Cabecera">
         <div className="space-y-1.5 sm:col-span-2">
-          <span className="block text-sm font-medium text-zinc-800">Cliente</span>
+          <span className="block text-sm font-medium text-zinc-800">
+            {header.invoice_type === 'F2' ? 'Cliente (opcional)' : 'Cliente'}
+          </span>
           <CustomerPicker
             selected={header.customer}
             onSelect={(customer) => setHeader((h) => ({ ...h, customer }))}
             error={headerError('customer_id')}
           />
+          {header.invoice_type === 'F2' && !header.customer ? (
+            <p className="rounded-lg bg-muted px-3 py-2 text-sm text-foreground">Cliente final (sin identificar)</p>
+          ) : null}
           <p className="text-sm text-zinc-500">
             ¿Cliente nuevo?{' '}
-            <Link href="/clientes/nuevo" className="font-medium text-zinc-900 underline-offset-4 hover:underline">
+            <Link href="/clientes/nuevo" className="font-medium text-zinc-900 underline-offset-4 hover:underline dark:text-zinc-100">
               Crear cliente
             </Link>
           </p>
         </div>
-
-        <SelectField
-          id="invoice_type"
-          label="Tipo de factura"
-          value={header.invoice_type}
-          onChange={(value) => setHeader((h) => ({ ...h, invoice_type: value as InvoiceType }))}
-          error={headerError('invoice_type')}
-          options={[
-            { value: 'F1', label: 'Completa (F1)' },
-            { value: 'F2', label: 'Simplificada (F2)' },
-          ]}
-        />
-        <div />
         <DateField
           id="operation_date"
           label="Fecha de operación"
@@ -470,6 +496,12 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
         </div>
       </Section>
 
+      {header.invoice_type === 'F2' ? (
+        <p className="text-sm text-muted-foreground">
+          Límite de esta empresa: {formatEurosWhole(props.simplifiedLimit)} con IVA incluido. {FULL_INVOICE_HINT}
+        </p>
+      ) : null}
+
       <TotalsPanel
         preview={preview.totals}
         serverTotals={serverTotals}
@@ -517,13 +549,19 @@ export function InvoiceEditor(props: InvoiceEditorProps) {
               setIssueError(null)
               setIssueOpen(true)
             }}
-            disabled={busy !== null}
-            className="inline-flex items-center justify-center rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-hover disabled:opacity-50"
+            disabled={busy !== null || blockers.length > 0}
+            aria-describedby={blockers.length > 0 ? 'issue-blocker' : undefined}
+            className="inline-flex items-center justify-center rounded-lg bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             Emitir factura
           </button>
         </div>
       </div>
+      {blockers.length > 0 ? (
+        <p id="issue-blocker" className="text-sm text-amber-800 dark:text-amber-200">
+          No se puede emitir todavía: {blockers[0]?.message}
+        </p>
+      ) : null}
 
       <Dialog open={issueOpen} onOpenChange={setIssueOpen}>
         <DialogContent className="sm:max-w-md">
@@ -570,6 +608,53 @@ function rateOptions(rates: RateOption[], current: string): { value: string; lab
     options.push({ value: current, label: `${current.replace(',', '.')} %` })
   }
   return options
+}
+
+// Selector principal del tipo de factura: dos tarjetas de radio, navegables con teclado.
+function TypeSelector({
+  value,
+  onChange,
+  error,
+}: {
+  value: InvoiceType
+  onChange: (value: InvoiceType) => void
+  error?: string
+}) {
+  const options: { value: InvoiceType; label: string; description: string }[] = [
+    { value: 'F1', label: 'Completa (F1)', description: 'Para deducir el IVA. Requiere cliente con NIF.' },
+    {
+      value: 'F2',
+      label: 'Simplificada (F2)',
+      description: 'Sin identificar al cliente, dentro del límite de la empresa (IVA incluido).',
+    },
+  ]
+  return (
+    <fieldset className="space-y-3">
+      <legend className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Tipo de factura</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {options.map((option) => (
+          <label
+            key={option.value}
+            className="flex cursor-pointer gap-3 rounded-xl border border-border bg-card p-4 has-checked:border-brand has-checked:bg-accent has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+          >
+            <input
+              type="radio"
+              name="invoice_type"
+              value={option.value}
+              checked={value === option.value}
+              onChange={() => onChange(option.value)}
+              className="mt-1 size-4 accent-brand"
+            />
+            <span className="min-w-0 space-y-1">
+              <span className="block text-sm font-medium text-foreground">{option.label}</span>
+              <span className="block text-sm text-muted-foreground">{option.description}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+    </fieldset>
+  )
 }
 
 function TotalsPanel({
@@ -655,34 +740,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <legend className="mb-4 text-sm font-semibold text-zinc-900">{title}</legend>
       <div className="grid gap-5 sm:grid-cols-2">{children}</div>
     </fieldset>
-  )
-}
-
-function SelectField({
-  id,
-  label,
-  value,
-  onChange,
-  options,
-  error,
-}: {
-  id: string
-  label: string
-  value: string
-  onChange: (value: string) => void
-  options: { value: string; label: string }[]
-  error?: string
-}) {
-  return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium text-zinc-800">{label}</label>
-      <select id={id} value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={Boolean(error)} className={inputClass}>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>{option.label}</option>
-        ))}
-      </select>
-      {error ? <p className="text-sm text-red-700">{error}</p> : null}
-    </div>
   )
 }
 

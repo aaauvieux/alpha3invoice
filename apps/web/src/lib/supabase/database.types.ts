@@ -640,7 +640,7 @@ export type Database = {
           amount: number
           created_at: string
           created_by: string | null
-          customer_id: string
+          customer_id: string | null
           document_id: string | null
           id: string
           legacy_id: number | null
@@ -655,7 +655,7 @@ export type Database = {
           amount: number
           created_at?: string
           created_by?: string | null
-          customer_id: string
+          customer_id?: string | null
           document_id?: string | null
           id?: string
           legacy_id?: number | null
@@ -670,7 +670,7 @@ export type Database = {
           amount?: number
           created_at?: string
           created_by?: string | null
-          customer_id?: string
+          customer_id?: string | null
           document_id?: string | null
           id?: string
           legacy_id?: number | null
@@ -1281,6 +1281,7 @@ export type Database = {
           phone: string | null
           postal_code: string | null
           province: string | null
+          simplified_invoice_limit: number
           tax_advisor_nif: string | null
           trade_name: string | null
           updated_at: string
@@ -1309,6 +1310,7 @@ export type Database = {
           phone?: string | null
           postal_code?: string | null
           province?: string | null
+          simplified_invoice_limit?: number
           tax_advisor_nif?: string | null
           trade_name?: string | null
           updated_at?: string
@@ -1337,6 +1339,7 @@ export type Database = {
           phone?: string | null
           postal_code?: string | null
           province?: string | null
+          simplified_invoice_limit?: number
           tax_advisor_nif?: string | null
           trade_name?: string | null
           updated_at?: string

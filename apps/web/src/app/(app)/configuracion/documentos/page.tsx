@@ -4,7 +4,7 @@ import { connection } from 'next/server'
 import { Alert } from '@/components/ui/alert'
 import { BackgroundSection, LogoSection, type ImageKind } from '@/features/branding/components/image-sections'
 import { DocTypeTabs } from '@/features/branding/components/doc-type-tabs'
-import { CreditNoteToggleForm, DefaultVatForm } from '@/features/branding/components/settings-forms'
+import { CreditNoteToggleForm, DefaultVatForm, SimplifiedLimitForm } from '@/features/branding/components/settings-forms'
 import { TemplateEditor } from '@/features/branding/components/template-editor'
 import { DOC_TYPE_LABELS, DOC_TYPES_WITHOUT_PDF } from '@/features/branding/labels'
 import { loadTenantBranding } from '@/features/branding/queries'
@@ -107,6 +107,13 @@ async function Documentos({ searchParams }: { searchParams: SearchParams }) {
           }}
         />
       </section>
+
+      {docType === 'invoice' ? (
+        <section className="space-y-5 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
+          <h2 className="text-base font-semibold text-zinc-900">Factura simplificada</h2>
+          <SimplifiedLimitForm current={branding.simplifiedLimit} canEdit={canEdit} />
+        </section>
+      ) : null}
 
       <section className="space-y-5 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-8">
         <h2 className="text-base font-semibold text-zinc-900">Fondo de página</h2>

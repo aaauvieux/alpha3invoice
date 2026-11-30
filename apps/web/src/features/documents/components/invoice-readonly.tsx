@@ -124,7 +124,10 @@ export function InvoiceReadonly({
         <Card className="space-y-4 p-6 lg:col-span-2">
           <h2 className="text-sm font-semibold text-zinc-900">Cliente</h2>
           <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-            <Field label="Nombre / Razón social" value={doc.customer_name} />
+            <Field
+              label="Nombre / Razón social"
+              value={doc.customer_name ?? (doc.invoice_type === 'F2' ? 'Cliente final (sin identificar)' : null)}
+            />
             <Field label="NIF" value={doc.customer_nif} />
             <Field label="Dirección" value={doc.customer_address} className="sm:col-span-2" />
             <Field label="Ciudad" value={[doc.customer_postal_code, doc.customer_city].filter(Boolean).join(' ') || null} />

@@ -83,6 +83,7 @@ async function FacturaDetail({ params }: { params: Params }) {
             serverTotals={editor.serverTotals}
             initialSurcharge={editor.initialSurcharge}
             defaultVatRate={billing.defaultVatRate}
+            simplifiedLimit={billing.simplifiedLimit}
           />
         </div>
       </div>

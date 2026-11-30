@@ -13,6 +13,7 @@ import {
   CommandSeparator,
 } from '@/components/ui/command'
 import { formatCurrency } from '@/lib/format'
+import { customerLabel } from '@/features/documents/simplified'
 import { NAV_SECTIONS } from '../nav'
 import { searchPalette, type PaletteResults } from '../search-actions'
 
@@ -60,6 +61,10 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         <CommandEmpty>Sin resultados.</CommandEmpty>
 
         <CommandGroup heading="Acciones">
+          <CommandItem value="action-nueva-factura-simplificada" onSelect={() => go('/facturas/nueva?tipo=F2')}>
+            <FilePlus2 aria-hidden />
+            Nueva factura simplificada
+          </CommandItem>
           <CommandItem value="action-nueva-factura" onSelect={() => go('/facturas/nueva')}>
             <FilePlus2 aria-hidden />
             Nueva factura
@@ -84,9 +89,9 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         {results.invoices.length > 0 ? (
           <CommandGroup heading="Facturas">
             {results.invoices.map((invoice) => (
-              <CommandItem key={invoice.id} value={`factura ${invoice.number} ${invoice.customer} ${invoice.id}`} onSelect={() => go(`/facturas/${invoice.id}`)}>
+              <CommandItem key={invoice.id} value={`factura ${invoice.number} ${customerLabel(invoice.customer)} ${invoice.id}`} onSelect={() => go(`/facturas/${invoice.id}`)}>
                 <span className="num shrink-0">{invoice.number}</span>
-                <span className="truncate text-muted-foreground">{invoice.customer}</span>
+                <span className={invoice.customer ? "truncate text-muted-foreground" : "truncate italic text-muted-foreground"}>{customerLabel(invoice.customer)}</span>
                 <span className="num ml-auto shrink-0 text-xs">{formatCurrency(invoice.total)}</span>
               </CommandItem>
             ))}

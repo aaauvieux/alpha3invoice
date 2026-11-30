@@ -7,7 +7,17 @@ import { shiftMonth } from './math'
 // así no hay desfase de zona horaria. "Mes actual" y "año" se calculan en Europe/Madrid (todayYmd).
 
 export type MonthPoint = { month: string; total: number }
-export type RecentInvoice = { id: string; number: string; customer: string; total: number; status: string; issueDate: string | null; balance: number | null }
+export type RecentInvoice = {
+  id: string
+  number: string
+  // null = factura sin cliente identificado (consumidor final).
+  customer: string | null
+  simplified: boolean
+  total: number
+  status: string
+  issueDate: string | null
+  balance: number | null
+}
 export type TopCustomer = { name: string; total: number; count: number }
 
 export type DashboardData = {
@@ -41,7 +51,7 @@ export async function getDashboardData(tenantId: string, todayYmd: string): Prom
       .gte('issue_date', seriesFrom),
     supabase
       .from('documents')
-      .select('id, full_number, customer_name, total, status, issue_date')
+      .select('id, full_number, customer_name, total, status, issue_date, invoice_type')
       .eq('tenant_id', tenantId)
       .eq('doc_type', 'invoice')
       .order('issue_date', { ascending: false, nullsFirst: true })
@@ -70,9 +80,12 @@ export async function getDashboardData(tenantId: string, todayYmd: string): Prom
     }
     if (date >= yearFrom) {
       yearTotal += amount
-      const name = row.customer_name ?? 'Sin nombre'
-      const current = customers.get(name) ?? { total: 0, count: 0 }
-      customers.set(name, { total: current.total + amount, count: current.count + 1 })
+      // Sin cliente identificado no hay "top cliente": la factura cuenta en el total del año, no en el ranking.
+      const name = row.customer_name?.trim()
+      if (name) {
+        const current = customers.get(name) ?? { total: 0, count: 0 }
+        customers.set(name, { total: current.total + amount, count: current.count + 1 })
+      }
     }
   }
 
@@ -92,7 +105,8 @@ export async function getDashboardData(tenantId: string, todayYmd: string): Prom
     recent: recentRows.map((row) => ({
       id: row.id,
       number: row.full_number ?? 'Borrador',
-      customer: row.customer_name ?? '',
+      customer: row.customer_name?.trim() || null,
+      simplified: row.invoice_type === 'F2',
       total: Number(row.total),
       status: row.status,
       issueDate: row.issue_date,

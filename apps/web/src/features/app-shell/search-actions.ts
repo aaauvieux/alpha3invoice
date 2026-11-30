@@ -5,7 +5,7 @@ import { getActiveTenant } from '@/lib/tenant'
 import { sanitizeSearch } from '@/features/customers/queries'
 
 export type PaletteCustomer = { id: string; name: string; nif: string | null }
-export type PaletteInvoice = { id: string; number: string; customer: string; total: number; draft: boolean }
+export type PaletteInvoice = { id: string; number: string; customer: string | null; total: number; draft: boolean; simplified: boolean }
 export type PaletteResults = { customers: PaletteCustomer[]; invoices: PaletteInvoice[] }
 
 const EMPTY: PaletteResults = { customers: [], invoices: [] }
@@ -31,7 +31,7 @@ export async function searchPalette(raw: string): Promise<PaletteResults> {
       .limit(5),
     supabase
       .from('documents')
-      .select('id, full_number, customer_name, total, status')
+      .select('id, full_number, customer_name, total, status, invoice_type')
       .eq('tenant_id', tenantId)
       .eq('doc_type', 'invoice')
       .or(`full_number.ilike.%${q}%,customer_name.ilike.%${q}%`)
@@ -44,9 +44,10 @@ export async function searchPalette(raw: string): Promise<PaletteResults> {
     invoices: (invoices.data ?? []).map((row) => ({
       id: row.id,
       number: row.full_number ?? 'Borrador',
-      customer: row.customer_name ?? '',
+      customer: row.customer_name,
       total: Number(row.total),
       draft: row.status === 'draft',
+      simplified: row.invoice_type === 'F2',
     })),
   }
 }
